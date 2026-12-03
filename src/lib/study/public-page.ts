@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { approvedNotice } from "./policy";
 import { DEFAULT_REWARD_CONFIG, parseRewardConfig } from "./reward";
 import { homepageContentSchema, DEFAULT_HOMEPAGE_CONTENT } from "./sessions";
+import { withOptionalInfoFaq } from "./optional-info-copy";
 import { entryState } from "./session-state";
 import { formatStudyTime } from "./time";
 import { getActiveStudySession } from "./visits";
@@ -48,11 +49,11 @@ export async function loadPublicPage(now = new Date()): Promise<PublicPageState>
               platform: lastCfg.platform,
             }
           : null,
-        homepage: {
+        homepage: withOptionalInfoFaq({
           ...DEFAULT_HOMEPAGE_CONTENT,
           heroSubtext:
             "During a collaborating streamer's session you can spin the wheel and leave your phone number for a chance to win a prize from the prize pool. Winners will be selected through a random draw after the campaign's entry collection has closed.",
-        },
+        }, false),
         reelItems: toReelItems(DEFAULT_REWARD_CONFIG.displayItems),
         statusTitle: "Entries open during the next collaborating stream",
         statusText: "Watch for the link in a collaborating streamer's stream description. The wheel and entry form open while the stream is live and for two hours after it ends.",
@@ -75,7 +76,8 @@ export async function loadPublicPage(now = new Date()): Promise<PublicPageState>
           channelUrl: cfg.channelUrl,
           platform: cfg.platform,
         },
-        homepage: homepage.success ? homepage.data : DEFAULT_HOMEPAGE_CONTENT,
+        // Idle page: never the unapproved stimulus.
+        homepage: withOptionalInfoFaq(homepage.success ? homepage.data : DEFAULT_HOMEPAGE_CONTENT, false),
         reelItems: toReelItems(reward.displayItems),
         statusTitle: `Entries for ${cfg.streamerDisplayName}'s session are closed`,
         statusText: `${state.deadline ? `Entries closed ${formatStudyTime(state.deadline)}. ` : ""}Thanks for watching — draw winners will be contacted by phone after the draw.`,
@@ -106,7 +108,7 @@ export async function loadPublicPage(now = new Date()): Promise<PublicPageState>
         channelUrl: cfg.channelUrl,
         platform: cfg.platform,
       },
-      homepage: homepage.success ? homepage.data : DEFAULT_HOMEPAGE_CONTENT,
+      homepage: withOptionalInfoFaq(homepage.success ? homepage.data : DEFAULT_HOMEPAGE_CONTENT, session.collectionMode === "TEST"),
       reel: {
         items: toReelItems(reward.displayItems),
         resultHeadline: reward.resultHeadline,

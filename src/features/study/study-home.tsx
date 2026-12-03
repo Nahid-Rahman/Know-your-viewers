@@ -164,6 +164,7 @@ export function StudyHome(props: StudyHomeProps) {
         visitId={visitId}
         result={target ? { label: target.label, headline: props.reel.resultHeadline, explanation: props.reel.resultExplanation } : null}
         track={track}
+        isTest={props.isTest}
       />
     </>
   );

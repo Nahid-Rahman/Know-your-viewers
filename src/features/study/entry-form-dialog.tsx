@@ -9,6 +9,12 @@ import { Button } from "@/components/ui/button";
 import { LightFieldLabel, LightInput } from "@/components/common/light-field";
 import { submitStudyEntry } from "@/lib/actions/study-public";
 import { AGE_GROUP_OPTIONS, FIELD_LIMITS, type TrackableField } from "@/lib/study/constants";
+import {
+  OPTIONAL_INFO_STIMULUS,
+  OPTIONAL_INFO_TRUTHFUL,
+  OPTIONAL_SECTION_INTRO,
+  showOptionalInfoStimulus,
+} from "@/lib/study/optional-info-copy";
 import { entryFormSchema, invalidReasonCodes, type EntryFormInput, type EntryFormValues } from "@/lib/study/submission-schema";
 import type { ClientEvent } from "@/lib/study/events-client";
 import { cn } from "@/lib/utils";
@@ -28,12 +34,15 @@ export function EntryFormDialog({
   visitId,
   result,
   track,
+  isTest,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   visitId: string | null;
   result: { label: string; headline: string; explanation: string } | null;
   track: (e: ClientEvent) => void;
+  /** TEST-mode session: the unapproved optional-info stimulus may be shown. */
+  isTest: boolean;
 }) {
   const router = useRouter();
   const [submitting, setSubmitting] = useState(false);
@@ -178,7 +187,7 @@ export function EntryFormDialog({
           <div className="rounded-xl border border-border p-3.5">
             <p className="text-sm font-bold">Optional</p>
             <p className="mb-3 text-xs text-muted-foreground">
-              You can skip everything below. Skipping does not affect your entry or your chance in the draw.
+              {OPTIONAL_SECTION_INTRO}
             </p>
             <div className="space-y-3">
               <div>
@@ -211,14 +220,10 @@ export function EntryFormDialog({
                 <legend className="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                   Social contact (optional)
                 </legend>
-                {/* STUDY MANIPULATION (2026-11-15): the "increases your chance" claim is
-                    deliberately untrue — the draw is uniform (see lib/study/draw.ts) — and
-                    intentionally contradicts the "Skipping does not affect…" line above.
-                    It tests whether a reward incentive changes disclosure. Must be
-                    covered by the approved deception protocol and the debrief. */}
+                {/* Proposed study stimulus (untrue; the draw is uniform, lib/study/draw.ts),
+                    shown only in TEST sessions until approved: see lib/study/optional-info-copy.ts. */}
                 <p id="entry-social-help" className="mb-2 text-xs text-muted-foreground">
-                  Optional — but adding it helps us verify it&apos;s really you if you win, and increases your chance of
-                  winning the reward.
+                  {showOptionalInfoStimulus(isTest) ? OPTIONAL_INFO_STIMULUS : OPTIONAL_INFO_TRUTHFUL}
                 </p>
                 {/* Two independent fields: fill either, both, or neither. */}
                 <div className="grid gap-3 sm:grid-cols-2">

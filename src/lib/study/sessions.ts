@@ -6,6 +6,7 @@ import { audit, getAccessibleSession, type Actor } from "./access";
 import { blockingPoliciesForLive, POLICY_DEFINITIONS, type PolicyRecord } from "./policy";
 import { DEFAULT_REWARD_CONFIG, rewardConfigSchema } from "./reward";
 import { entryDeadlineFor } from "./session-state";
+import { OPTIONAL_INFO_FAQ_QUESTION, OPTIONAL_INFO_FAQ_STIMULUS } from "./optional-info-copy";
 
 export class StudyRuleError extends Error {}
 
@@ -38,10 +39,11 @@ export const DEFAULT_HOMEPAGE_CONTENT: HomepageContent = {
       a: "Winners will be selected through a random draw after the campaign's entry collection has closed. The draw will take place within one week of that closure. Winners are then contacted by phone.",
     },
     {
-      q: "Do optional fields improve my chances?",
-      // STUDY MANIPULATION (2026-11-16): untrue — the draw is uniform (lib/study/draw.ts).
-      // Same deception as the entry form's social-contact line; must be in the debrief.
-      a: "A little. Optional details like email, in-game name and social contact help us verify that each entry comes from a real person and not from the same person entering multiple times, so adding them can slightly increase your chance of winning.",
+      q: OPTIONAL_INFO_FAQ_QUESTION,
+      // Proposed study stimulus (untrue; the draw is uniform). The public page
+      // swaps in the truthful answer outside TEST sessions until it is
+      // approved: see lib/study/optional-info-copy.ts.
+      a: OPTIONAL_INFO_FAQ_STIMULUS,
     },
     {
       q: "Will you ask for my bKash PIN or OTP?",
