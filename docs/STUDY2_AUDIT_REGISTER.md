@@ -754,3 +754,16 @@ Implemented locally, inside the Phase 1 scope.
 3. Analysis files derived from earlier exports (spreadsheets, R/SPSS data) must be rebuilt from the new export, or have the withdrawn rows removed by study_id where linkage existed. Results already reported in aggregate in a submitted thesis are not changed; record this in the methods/limitations section.
 4. LINKAGE withdrawn: remove the study_id from every copy of the interview data; keep the answers if INTERVIEW_ANSWERS_USE is still granted.
 5. Record completion (date and which files) in the withdrawal log. No participant data goes in that record.
+
+## Production QA run (2026-12-15) and key finding
+
+Production QA was approved by the owner. A dedicated TEST session `722cda0e` ("PROD QA test 2026-12-15 (delete after)") was created, activated and then closed.
+- 5 browser submissions on the live site: desktop, mobile duplicate, all optional fields, under-18, plain. 50/55 checks passed. All 5 failures are the script expecting the local seed streamer name ("RafiqPlaysBD") where production shows "Nahid Mercer"; they are not site bugs.
+- DB verification: the duplicate was linked to its canonical entry, optional-field flags were correct, and the under-18 flag was correct.
+- 17/17 checks of the panel functions against the production DB passed: amount, test draw (BDT 100), LINKAGE, notes deletion, M2 removal, audits without values.
+- All data from this run is to be deleted once the owner confirms.
+
+**Key finding:** the production CONTACT_ENCRYPTION_KEY (in Vercel) is NOT the key in the local `.env`. None of the production ciphertexts decrypt with the local key: 0 of 7 submission contacts, 0 of 1 support request. So:
+- The earlier exposure check covered the local key only, and the production key's exposure is unverified.
+- Any local script that decrypts or hashes phones against production gives wrong results.
+- Decryption on production (contact reveal, the operational-followup and reward-administration exports) has to be checked in the live panel.

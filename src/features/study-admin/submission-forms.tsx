@@ -37,10 +37,16 @@ function useRun() {
 }
 
 /** Deliberate, audited reveal. Values live only in this component's memory. */
+const REVEAL_PURPOSES = ["Follow-up call", "Interview scheduling", "Prize payment", "Winner verification", "Support request"] as const;
+
 export function RevealContact({ submissionId }: { submissionId: string }) {
-  const [purpose, setPurpose] = useState("");
+  // A preset purpose is selected by default, so revealing is one click; every
+  // reveal is still logged with its purpose (never the values).
+  const [preset, setPreset] = useState<string>(REVEAL_PURPOSES[0]);
+  const [other, setOther] = useState("");
   const [values, setValues] = useState<Record<string, string | null> | null>(null);
   const [pending, start] = useTransition();
+  const purpose = preset === "OTHER" ? other : preset;
   if (values) {
     return (
       <div className="rounded-lg border border-amber-400/40 bg-amber-400/5 p-3 text-sm">
@@ -58,7 +64,15 @@ export function RevealContact({ submissionId }: { submissionId: string }) {
   }
   return (
     <div className="flex flex-wrap gap-2">
-      <Input aria-label="Purpose" placeholder="Purpose (e.g. follow-up call, prize payment)" className="w-72" value={purpose} onChange={(e) => setPurpose(e.target.value)} />
+      <select aria-label="Purpose" className="h-8 rounded-md border border-input bg-transparent px-2 text-sm" value={preset} onChange={(e) => setPreset(e.target.value)}>
+        {REVEAL_PURPOSES.map((p) => (
+          <option key={p} value={p}>{p}</option>
+        ))}
+        <option value="OTHER">Other…</option>
+      </select>
+      {preset === "OTHER" && (
+        <Input aria-label="Other purpose" placeholder="Purpose" className="w-56" value={other} onChange={(e) => setOther(e.target.value)} />
+      )}
       <Button
         size="sm"
         variant="outline"
