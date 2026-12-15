@@ -58,7 +58,7 @@ export default async function DrawPage({ params }: PageProps<"/researcher/experi
           )}
           {canRun && (
             <div className="mt-3">
-              <RunDrawForm experimentId={id} isTest={isTest} liveWinnerCount={pre.winnerCount} eligibleCount={pre.eligibleCount} blocked={pre.problems.length > 0} />
+              <RunDrawForm experimentId={id} isTest={isTest} liveWinnerCount={pre.winnerCount} liveAmountBdt={pre.amountBdt} eligibleCount={pre.eligibleCount} blocked={pre.problems.length > 0} />
             </div>
           )}
         </section>

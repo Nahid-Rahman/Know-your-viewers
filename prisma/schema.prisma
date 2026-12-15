@@ -1212,6 +1212,7 @@ enum PermissionType {
   INTERVIEW_PROCEED
   WEBSITE_DATA_USE
   INTERVIEW_ANSWERS_USE
+  LINKAGE
 }
 
 enum PermissionStatus {

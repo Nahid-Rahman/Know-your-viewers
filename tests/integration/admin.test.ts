@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { prisma } from "@/lib/prisma";
 import { submitEntryForVisit } from "@/lib/study/submissions";
-import { closeSessionEntries } from "@/lib/study/sessions";
+import { activateSession, closeSessionEntries } from "@/lib/study/sessions";
+import { POLICY_KEYS, type PolicyKey } from "@/lib/study/policy";
 import { runDraw, voidDraw, drawPreflight, updatePayout } from "@/lib/study/draw";
 import {
   recordPermission,
@@ -16,7 +17,7 @@ import { recordActivity } from "@/lib/study/visits";
 import { retentionRun } from "@/lib/study/retention";
 import { listSupportRequests, openSupportRequest } from "@/lib/study/support-admin";
 import { encryptContact } from "@/lib/crypto";
-import { key, makeActiveStudy, makeResearcher, newVisit, resetDb, validEntry } from "../support/fixtures";
+import { key, makeActiveStudy, makeResearcher, makeStudy, newVisit, resetDb, validEntry } from "../support/fixtures";
 
 beforeEach(resetDb);
 
@@ -25,6 +26,25 @@ async function submit(phone: string, extra: Record<string, unknown> = {}) {
   const r = await submitEntryForVisit({ visitorId: v.visitorId, visitId: v.visit.id, idempotencyKey: key(), values: validEntry(phone, extra) });
   if (!r.ok) throw new Error(r.error);
   return prisma.submission.findUniqueOrThrow({ where: { id: r.submissionId } });
+}
+
+/** A LIVE campaign with every decision recorded as approved (test-only shortcut), activated. */
+async function makeLiveStudy(winnerValue: Record<string, unknown>) {
+  const s = await makeStudy({ mode: "LIVE" });
+  await prisma.experiment.update({ where: { id: s.experiment.id }, data: { ethicsApprovalRef: "TEST-ETHICS-REF" } });
+  const values: Partial<Record<PolicyKey, unknown>> = {
+    WINNER_COUNT: winnerValue,
+    UNDER18_CONTACT_AND_REWARD: { rewardEligible: false, contactAllowed: false },
+    RETENTION: { contactDays: 30, optionalFieldDays: 30, eventDays: 30, supportDays: 30 },
+    COLLECTION_NOTICE: { noticeVersion: "t1", noticeText: "Test notice." },
+  };
+  for (const k of POLICY_KEYS) {
+    await prisma.studyPolicyDecision.create({
+      data: { experimentId: s.experiment.id, key: k, status: "APPROVED", value: (values[k] ?? undefined) as never },
+    });
+  }
+  await activateSession(s.owner, s.session.id);
+  return s;
 }
 
 const phones = (n: number) => Array.from({ length: n }, (_, i) => `0171${String(1000000 + i).slice(-7)}`);
@@ -37,7 +57,7 @@ describe("reward draw", () => {
     for (const p of phones(6)) await submit(p);
     await closeSessionEntries(s.owner, s.session.id, null);
 
-    const draw = await runDraw(s.owner, s.experiment.id, true, 4);
+    const draw = await runDraw(s.owner, s.experiment.id, true, 4, 100);
     const winners = await prisma.drawWinner.findMany({ where: { drawId: draw.id }, include: { submission: true } });
     expect(winners).toHaveLength(4);
     expect(new Set(winners.map((w) => w.submissionId)).size).toBe(4);
@@ -45,7 +65,7 @@ describe("reward draw", () => {
     expect(draw.eligibleCount).toBe(6);
     expect((draw.eligibleSnapshot as unknown[]).length).toBe(6);
 
-    await expect(runDraw(s.owner, s.experiment.id, true, 4)).rejects.toThrow(/already exists/);
+    await expect(runDraw(s.owner, s.experiment.id, true, 4, 100)).rejects.toThrow(/already exists/);
     expect(await prisma.auditLog.count({ where: { action: "DRAW_FINALIZED" } })).toBe(1);
   });
 
@@ -53,14 +73,14 @@ describe("reward draw", () => {
     const s = await makeActiveStudy();
     for (const p of phones(3)) await submit(p);
     await closeSessionEntries(s.owner, s.session.id, null);
-    await expect(runDraw(s.owner, s.experiment.id, true, 10)).rejects.toThrow(/not reduced automatically/);
+    await expect(runDraw(s.owner, s.experiment.id, true, 10, 100)).rejects.toThrow(/not reduced automatically/);
     expect(await prisma.rewardDraw.count()).toBe(0);
   });
 
   it("waits until entries are closed", async () => {
     const s = await makeActiveStudy();
     await submit("01711111111");
-    await expect(runDraw(s.owner, s.experiment.id, true, 1)).rejects.toThrow(/still open/);
+    await expect(runDraw(s.owner, s.experiment.id, true, 1, 100)).rejects.toThrow(/still open/);
   });
 
   it("a live draw needs an approved winner count — no default of 10 or 20", async () => {
@@ -71,11 +91,52 @@ describe("reward draw", () => {
     await expect(runDraw(s.owner, s.experiment.id, false)).rejects.toThrow();
   });
 
+  it("records the approved reward amount on every winner — never the database default", async () => {
+    const s = await makeLiveStudy({ winnerCount: 2, amountBdt: 250 });
+    for (const p of phones(3)) await submit(p);
+    await closeSessionEntries(s.owner, s.session.id, null);
+    const pre = await drawPreflight(s.owner, s.experiment.id, false);
+    expect(pre.amountBdt).toBe(250);
+    expect(pre.problems).toEqual([]);
+    const draw = await runDraw(s.owner, s.experiment.id, false);
+    const winners = await prisma.drawWinner.findMany({ where: { drawId: draw.id } });
+    expect(winners).toHaveLength(2);
+    expect(winners.every((w) => w.amountBdt === 250)).toBe(true);
+    expect(draw.method).toMatch(/BDT 250 per winner/);
+    const log = await prisma.auditLog.findFirstOrThrow({ where: { action: "DRAW_FINALIZED" } });
+    expect((log.detail as { amountBdt: number }).amountBdt).toBe(250);
+
+    // Changing the decision afterwards never rewrites a finalized draw.
+    await prisma.studyPolicyDecision.update({
+      where: { experimentId_key: { experimentId: s.experiment.id, key: "WINNER_COUNT" } },
+      data: { value: { winnerCount: 2, amountBdt: 999 } },
+    });
+    expect((await prisma.drawWinner.findMany({ where: { drawId: draw.id } })).every((w) => w.amountBdt === 250)).toBe(true);
+  });
+
+  it("an approved count without an amount blocks the live draw; a test draw needs a typed amount", async () => {
+    // An approved record saved before the amount field existed (count only).
+    const s = await makeLiveStudy({ winnerCount: 1 });
+    for (const p of phones(2)) await submit(p);
+    await closeSessionEntries(s.owner, s.session.id, null);
+    const pre = await drawPreflight(s.owner, s.experiment.id, false);
+    expect(pre.amountBdt).toBeNull();
+    expect(pre.problems.join(" ")).toMatch(/amount per winner has not been decided/);
+    await expect(runDraw(s.owner, s.experiment.id, false)).rejects.toThrow(/amount per winner/);
+    expect(await prisma.rewardDraw.count()).toBe(0);
+
+    await resetDb();
+    const t = await makeActiveStudy();
+    await submit("01719990000");
+    await closeSessionEntries(t.owner, t.session.id, null);
+    await expect(runDraw(t.owner, t.experiment.id, true, 1)).rejects.toThrow(/amount per winner/);
+  });
+
   it("voiding needs a reason, is blocked after payment, and payout is separate from winning", async () => {
     const s = await makeActiveStudy();
     for (const p of phones(3)) await submit(p);
     await closeSessionEntries(s.owner, s.session.id, null);
-    const draw = await runDraw(s.owner, s.experiment.id, true, 2);
+    const draw = await runDraw(s.owner, s.experiment.id, true, 2, 100);
     const [w] = await prisma.drawWinner.findMany({ where: { drawId: draw.id } });
     expect(w.payoutStatus).toBe("PENDING");
     await expect(updatePayout(s.owner, w.id, { payoutStatus: "PAID", paymentRef: "OTP 1234" })).rejects.toThrow(/never a PIN/);
@@ -93,7 +154,7 @@ describe("reward draw", () => {
     const after = await prisma.submission.findUniqueOrThrow({ where: { id: dup.id } });
     expect(after.status).toBe("DUPLICATE"); // not silently promoted
     await closeSessionEntries(s.owner, s.session.id, null);
-    const draw = await runDraw(s.owner, s.experiment.id, true, 1);
+    const draw = await runDraw(s.owner, s.experiment.id, true, 1, 100);
     expect(draw.eligibleCount).toBe(1);
     await expect(setDrawExclusion(s.owner, a.id, { excluded: false, note: "x" })).rejects.toThrow(/finalized/);
     await expect(promoteDuplicate(s.owner, dup.id, "fix")).rejects.toThrow(/finalized/);
@@ -183,7 +244,7 @@ describe("access control", () => {
     await expect(buildStudyExport(outsider, "operational-followup", s.experiment.id)).rejects.toThrow(/not permitted/);
     await expect(buildStudyExport(outsider, "research-submissions", s.experiment.id)).rejects.toThrow(/not permitted/);
     await expect(recordPermission(outsider, sub.id, { type: "WEBSITE_DATA_USE", status: "GRANTED", noticeVersion: "v1", method: "PHONE_CALL" })).rejects.toThrow(/not permitted/);
-    await expect(runDraw(outsider, s.experiment.id, true, 1)).rejects.toThrow(/not permitted/);
+    await expect(runDraw(outsider, s.experiment.id, true, 1, 100)).rejects.toThrow(/not permitted/);
   });
 
   it("a VIEWER collaborator can read aggregates but not reveal or export contacts", async () => {

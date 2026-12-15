@@ -7,7 +7,7 @@ import { escapeCsvValue } from "@/lib/csv";
 import { selectSpinResult, DEFAULT_REWARD_CONFIG, rewardConfigSchema, parseRewardConfig } from "@/lib/study/reward";
 import { selectWithoutReplacement } from "@/lib/study/draw";
 import { entryFormSchema } from "@/lib/study/submission-schema";
-import { approvedWinnerCount, blockingPoliciesForLive } from "@/lib/study/policy";
+import { approvedRewardAmount, approvedWinnerCount, blockingPoliciesForLive } from "@/lib/study/policy";
 import { currentPermissions } from "@/lib/study/submission-admin";
 
 describe("phone normalization", () => {
@@ -185,6 +185,15 @@ describe("policy gates", () => {
     expect(approvedWinnerCount([{ key: "WINNER_COUNT", status: "PENDING", value: { winnerCount: 10 } }])).toBeNull();
     expect(approvedWinnerCount([{ key: "WINNER_COUNT", status: "APPROVED", value: { winnerCount: 20 } }])).toBe(20);
   });
+
+  it("no reward amount is assumed: only an approved positive whole number counts", () => {
+    expect(approvedRewardAmount([])).toBeNull();
+    expect(approvedRewardAmount([{ key: "WINNER_COUNT", status: "PENDING", value: { winnerCount: 10, amountBdt: 200 } }])).toBeNull();
+    expect(approvedRewardAmount([{ key: "WINNER_COUNT", status: "APPROVED", value: { winnerCount: 10 } }])).toBeNull();
+    expect(approvedRewardAmount([{ key: "WINNER_COUNT", status: "APPROVED", value: { winnerCount: 10, amountBdt: 0 } }])).toBeNull();
+    expect(approvedRewardAmount([{ key: "WINNER_COUNT", status: "APPROVED", value: { winnerCount: 10, amountBdt: 150.5 } }])).toBeNull();
+    expect(approvedRewardAmount([{ key: "WINNER_COUNT", status: "APPROVED", value: { winnerCount: 10, amountBdt: 250 } }])).toBe(250);
+  });
 });
 
 describe("permission history", () => {
@@ -194,7 +203,15 @@ describe("permission history", () => {
       { type: "WEBSITE_DATA_USE", status: "WITHDRAWN", recordedAt: new Date(2) },
       { type: "INTERVIEW_PROCEED", status: "GRANTED", recordedAt: new Date(1) },
     ]);
-    expect(p).toEqual({ WEBSITE_DATA_USE: "WITHDRAWN", INTERVIEW_PROCEED: "GRANTED", INTERVIEW_ANSWERS_USE: "PENDING" });
+    expect(p).toEqual({ WEBSITE_DATA_USE: "WITHDRAWN", INTERVIEW_PROCEED: "GRANTED", INTERVIEW_ANSWERS_USE: "PENDING", LINKAGE: "PENDING" });
+  });
+
+  it("linkage is its own permission: granting the data permissions never implies it", () => {
+    const p = currentPermissions([
+      { type: "WEBSITE_DATA_USE", status: "GRANTED", recordedAt: new Date(1) },
+      { type: "INTERVIEW_ANSWERS_USE", status: "GRANTED", recordedAt: new Date(1) },
+    ]);
+    expect(p.LINKAGE).toBe("PENDING");
   });
 });
 

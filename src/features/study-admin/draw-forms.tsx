@@ -11,35 +11,44 @@ export function RunDrawForm({
   experimentId,
   isTest,
   liveWinnerCount,
+  liveAmountBdt,
   eligibleCount,
   blocked,
 }: {
   experimentId: string;
   isTest: boolean;
   liveWinnerCount: number | null;
+  liveAmountBdt: number | null;
   eligibleCount: number;
   blocked: boolean;
 }) {
   const router = useRouter();
   const [count, setCount] = useState("");
+  const [amount, setAmount] = useState("");
   const [confirming, setConfirming] = useState(false);
   const [pending, start] = useTransition();
   const n = isTest ? Number(count) : liveWinnerCount;
+  const amt = isTest ? Number(amount) : liveAmountBdt;
   return (
     <div className="flex flex-wrap items-center gap-2">
       {isTest ? (
-        <Input aria-label="Number of winners for this test draw" type="number" min={1} placeholder="winners" className="w-28" value={count} onChange={(e) => setCount(e.target.value)} />
+        <>
+          <Input aria-label="Number of winners for this test draw" type="number" min={1} placeholder="winners" className="w-28" value={count} onChange={(e) => setCount(e.target.value)} />
+          <Input aria-label="Amount per winner (BDT) for this test draw" type="number" min={1} placeholder="BDT each" className="w-28" value={amount} onChange={(e) => setAmount(e.target.value)} />
+        </>
       ) : (
-        <span className="text-sm">Approved winner count: {liveWinnerCount ?? "not decided"}</span>
+        <span className="text-sm">
+          Approved winner count: {liveWinnerCount ?? "not decided"} · Amount per winner: {liveAmountBdt ? `BDT ${liveAmountBdt}` : "not decided"}
+        </span>
       )}
       {!confirming ? (
-        <Button size="sm" disabled={blocked || !n || pending} onClick={() => setConfirming(true)}>
+        <Button size="sm" disabled={blocked || !n || !amt || pending} onClick={() => setConfirming(true)}>
           Run {isTest ? "test " : ""}draw
         </Button>
       ) : (
         <>
           <span className="text-xs text-muted-foreground">
-            Draw {n} of {eligibleCount} eligible entries? This is final and can&apos;t be rerun (only voided with a reason).
+            Draw {n} of {eligibleCount} eligible entries at BDT {amt} each? This is final and can&apos;t be rerun (only voided with a reason).
           </span>
           <Button
             size="sm"
@@ -47,7 +56,7 @@ export function RunDrawForm({
             disabled={pending}
             onClick={() =>
               start(async () => {
-                const r = await runDrawAction(experimentId, isTest, isTest ? Number(count) : undefined);
+                const r = await runDrawAction(experimentId, isTest, isTest ? Number(count) : undefined, isTest ? Number(amount) : undefined);
                 setConfirming(false);
                 if ("error" in r) return void toast.error(r.error);
                 toast.success("Draw finalized.");

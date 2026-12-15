@@ -57,8 +57,9 @@ export const POLICY_DEFINITIONS: Record<
     requiredForLiveDraw: false,
   },
   WINNER_COUNT: {
-    title: "Final winner count",
-    description: "Number of BDT 100 bKash winners (10 or 20 under discussion). No default is assumed.",
+    title: "Final winner count and reward amount",
+    description:
+      "Number of winners and the bKash amount each winner receives, set from the published reward rules. No default is assumed for either.",
     requiredForLiveCollection: false,
     requiredForLiveDraw: true,
   },
@@ -99,6 +100,14 @@ export function approvedWinnerCount(records: PolicyRecord[]): number | null {
   const r = records.find((x) => x.key === "WINNER_COUNT");
   if (r?.status !== "APPROVED") return null;
   const n = (r.value as { winnerCount?: unknown } | null)?.winnerCount;
+  return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : null;
+}
+
+/** Approved per-winner reward amount in BDT (as received), or null — never a default. */
+export function approvedRewardAmount(records: PolicyRecord[]): number | null {
+  const r = records.find((x) => x.key === "WINNER_COUNT");
+  if (r?.status !== "APPROVED") return null;
+  const n = (r.value as { amountBdt?: unknown } | null)?.amountBdt;
   return typeof n === "number" && Number.isInteger(n) && n > 0 ? n : null;
 }
 

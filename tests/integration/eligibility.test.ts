@@ -190,7 +190,7 @@ describe("under-18: no contact, no draw", () => {
     const pre = await drawPreflight(s.owner, s.experiment.id, true);
     expect(pre.eligibleCount).toBe(3);
     expect(pre.warnings.join(" ")).toMatch(/excludes them/);
-    const draw = await runDraw(s.owner, s.experiment.id, true, 3);
+    const draw = await runDraw(s.owner, s.experiment.id, true, 3, 100);
     const winners = await prisma.drawWinner.findMany({ where: { drawId: draw.id }, include: { submission: true } });
     expect(winners.every((w) => w.submission.ageGroup !== "BELOW_18")).toBe(true);
     expect((draw.eligibleSnapshot as unknown[]).length).toBe(3);

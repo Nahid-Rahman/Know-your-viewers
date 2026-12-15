@@ -11,6 +11,7 @@ import {
   logAttemptAction,
   purgeResearchDataAction,
   recordPermissionAction,
+  removeIdentifiableDataAction,
   revealContactAction,
   saveFollowUpAction,
   saveInterviewAction,
@@ -79,19 +80,32 @@ export function RevealContact({ submissionId }: { submissionId: string }) {
 export function PermissionForm({ submissionId }: { submissionId: string }) {
   const { pending, run } = useRun();
   const [v, setV] = useState({ type: "INTERVIEW_PROCEED", status: "GRANTED", noticeVersion: "", method: "PHONE_CALL", note: "" });
-  const set = (k: keyof typeof v, val: string) => setV((p) => ({ ...p, [k]: val }));
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const set = (k: keyof typeof v, val: string) => {
+    setV((p) => ({ ...p, [k]: val }));
+    if (k === "type" || k === "status") setConfirmDelete(false);
+  };
+  const deletesNotes = v.type === "INTERVIEW_ANSWERS_USE" && v.status === "WITHDRAWN";
   return (
     <form
       className="grid gap-2 sm:grid-cols-5"
       onSubmit={(e) => {
         e.preventDefault();
-        run(() => recordPermissionAction(submissionId, v as Parameters<typeof recordPermissionAction>[1]), "Permission recorded.", () => set("note", ""));
+        run(
+          () => recordPermissionAction(submissionId, { ...(v as Parameters<typeof recordPermissionAction>[1]), confirmNotesDeletion: deletesNotes && confirmDelete }),
+          deletesNotes ? "Withdrawal recorded; interview notes deleted." : "Permission recorded.",
+          () => {
+            set("note", "");
+            setConfirmDelete(false);
+          },
+        );
       }}
     >
       <select aria-label="Permission type" className={SELECT} value={v.type} onChange={(e) => set("type", e.target.value)}>
         <option value="INTERVIEW_PROCEED">Proceed with interview</option>
         <option value="WEBSITE_DATA_USE">Use website data in research</option>
         <option value="INTERVIEW_ANSWERS_USE">Use interview answers in research</option>
+        <option value="LINKAGE">Link website data and interview answers</option>
       </select>
       <select aria-label="Decision" className={SELECT} value={v.status} onChange={(e) => set("status", e.target.value)}>
         <option value="GRANTED">Granted</option>
@@ -107,8 +121,15 @@ export function PermissionForm({ submissionId }: { submissionId: string }) {
         <option value="IN_PERSON">In person</option>
         <option value="OTHER">Other</option>
       </select>
-      <Button size="sm" type="submit" disabled={pending}>Record</Button>
+      <Button size="sm" type="submit" disabled={pending || (deletesNotes && !confirmDelete)}>Record</Button>
       <Input aria-label="Note" className="sm:col-span-5" placeholder="Note (optional)" value={v.note} onChange={(e) => set("note", e.target.value)} />
+      {deletesNotes && (
+        <label className="flex items-start gap-2 text-xs text-amber-300 sm:col-span-5">
+          <input type="checkbox" className="mt-0.5" checked={confirmDelete} onChange={(e) => setConfirmDelete(e.target.checked)} />
+          This permanently deletes this person&apos;s interview summaries, themes and notes (the record that an interview took place is kept). It can&apos;t be undone.
+          Remove their rows from any research file exported earlier (written procedure WP-14).
+        </label>
+      )}
     </form>
   );
 }
@@ -309,6 +330,113 @@ export function PurgeResearchData({ submissionId }: { submissionId: string }) {
             </Button>
             <Button size="sm" variant="outline" onClick={() => setPlan(null)}>Cancel</Button>
           </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type RemovalPlanView = {
+  blockers: string[];
+  fieldsWithData: string[];
+  notesToClear: number;
+  supportRequestsToPurge: number;
+  drawExclusionWillBeSet: boolean;
+  winnerNeedsVoid: boolean;
+};
+
+const REMOVAL_OPTIONS = [
+  { value: "UNDER_18", label: "Under 18" },
+  { value: "UNREACHABLE", label: "Unreachable (after the contact procedure)" },
+  { value: "DECLINED", label: "Declined / withdrew website-data use" },
+] as const;
+
+/**
+ * Audited removal of one entry's identifiable data (name, phone, optional
+ * contacts, free-text notes, linked support requests). Preview first; the
+ * removal itself needs the response code typed back.
+ */
+export function RemoveIdentifiableDataForm({ submissionId, responseCode, selfReportedUnder18 }: { submissionId: string; responseCode: string; selfReportedUnder18: boolean }) {
+  const { pending, run } = useRun();
+  const [reason, setReason] = useState<(typeof REMOVAL_OPTIONS)[number]["value"]>(selfReportedUnder18 ? "UNDER_18" : "UNREACHABLE");
+  const [note, setNote] = useState("");
+  const [confirmedMinor, setConfirmedMinor] = useState(false);
+  const [plan, setPlan] = useState<RemovalPlanView | null>(null);
+  const [code, setCode] = useState("");
+  const [previewing, startPreview] = useTransition();
+  const input = { reason, note, confirmedMinor, confirmCode: code };
+  const reset = () => {
+    setPlan(null);
+    setCode("");
+  };
+  return (
+    <div className="space-y-2 text-sm">
+      <p className="text-xs text-muted-foreground">
+        Removes the name, phone, email, in-game name, Discord, Facebook, follow-up/attempt notes and linked support requests. The entry row,
+        its Yes/No flags, website activity and any draw record stay, so aggregate statistics don&apos;t change. This can&apos;t be undone;
+        copies in earlier backups remain until those backups are deleted.
+      </p>
+      <div className="grid gap-2 sm:grid-cols-[1fr_2fr]">
+        <select aria-label="Reason" className={SELECT} value={reason} onChange={(e) => { setReason(e.target.value as typeof reason); reset(); }}>
+          {REMOVAL_OPTIONS.map((o) => (
+            <option key={o.value} value={o.value}>{o.label}</option>
+          ))}
+        </select>
+        <Input aria-label="Removal note" placeholder="Why (no personal details), e.g. 3 attempts 2–8 Feb, no answer" value={note} onChange={(e) => { setNote(e.target.value); reset(); }} />
+      </div>
+      {reason === "UNDER_18" && !selfReportedUnder18 && (
+        <label className="flex items-center gap-2 text-xs">
+          <input type="checkbox" checked={confirmedMinor} onChange={(e) => { setConfirmedMinor(e.target.checked); reset(); }} />
+          Confirmed under 18 (say how in the note) — the entry is also excluded from the draw
+        </label>
+      )}
+      {!plan ? (
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={previewing}
+          onClick={() =>
+            startPreview(async () => {
+              const r = await removeIdentifiableDataAction(submissionId, { ...input, dryRun: true });
+              if ("error" in r) return void toast.error(r.error);
+              setPlan(r.data as RemovalPlanView);
+            })
+          }
+        >
+          Preview removal
+        </Button>
+      ) : (
+        <div className="rounded-lg border border-border p-3">
+          {plan.blockers.length ? (
+            <ul className="list-disc space-y-0.5 pl-5 text-amber-300">
+              {plan.blockers.map((b) => (
+                <li key={b}>{b}</li>
+              ))}
+            </ul>
+          ) : (
+            <>
+              <p>
+                Will remove: {plan.fieldsWithData.length ? plan.fieldsWithData.join(", ") : "no contact fields"}; {plan.notesToClear} note(s);{" "}
+                {plan.supportRequestsToPurge} support request(s).
+              </p>
+              {plan.drawExclusionWillBeSet && <p className="text-muted-foreground">The entry will also be excluded from the draw.</p>}
+              {plan.winnerNeedsVoid && (
+                <p className="text-amber-300">This entry is a draw winner: void and redraw with a recorded reason (written procedure 6.2).</p>
+              )}
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <Input aria-label="Type the response code to confirm" placeholder={`Type ${responseCode} to confirm`} className="w-56" value={code} onChange={(e) => setCode(e.target.value)} />
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  disabled={pending || code.trim().toUpperCase() !== responseCode}
+                  onClick={() => run(() => removeIdentifiableDataAction(submissionId, { ...input, dryRun: false }), "Identifiable data removed.", reset)}
+                >
+                  Remove permanently
+                </Button>
+              </div>
+            </>
+          )}
+          <Button size="sm" variant="outline" className="mt-2" onClick={reset}>Cancel</Button>
         </div>
       )}
     </div>

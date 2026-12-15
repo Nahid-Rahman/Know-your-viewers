@@ -27,9 +27,15 @@ function ValueFields({ k, value, onChange }: { k: PolicyKey; value: Record<strin
   const str = (x: unknown) => (x === null || x === undefined ? "" : String(x));
   if (k === "WINNER_COUNT") {
     return (
-      <div>
-        <Label className="mb-1" htmlFor={`v-${k}`}>Winner count</Label>
-        <Input id={`v-${k}`} type="number" min={1} className="w-32" value={str(value.winnerCount)} onChange={(e) => onChange({ winnerCount: numOrNull(e.target.value) })} />
+      <div className="flex flex-wrap gap-4">
+        <div>
+          <Label className="mb-1" htmlFor={`v-${k}`}>Winner count</Label>
+          <Input id={`v-${k}`} type="number" min={1} className="w-32" value={str(value.winnerCount)} onChange={(e) => onChange({ ...value, winnerCount: numOrNull(e.target.value) })} />
+        </div>
+        <div>
+          <Label className="mb-1" htmlFor={`v-${k}-amount`}>Amount per winner (BDT, as received)</Label>
+          <Input id={`v-${k}-amount`} type="number" min={1} className="w-32" value={str(value.amountBdt)} onChange={(e) => onChange({ ...value, amountBdt: numOrNull(e.target.value) })} />
+        </div>
       </div>
     );
   }

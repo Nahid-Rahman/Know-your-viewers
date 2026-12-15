@@ -1,7 +1,10 @@
 // Permission types and the "latest decision per type" rule. Pure module —
 // safe for client components and unit tests.
 
-export const PERMISSION_TYPES = ["INTERVIEW_PROCEED", "WEBSITE_DATA_USE", "INTERVIEW_ANSWERS_USE"] as const;
+// LINKAGE: permission to link this person's website data with their interview
+// answers. Asked at the end of the interview; without it the two are never
+// joined in any export.
+export const PERMISSION_TYPES = ["INTERVIEW_PROCEED", "WEBSITE_DATA_USE", "INTERVIEW_ANSWERS_USE", "LINKAGE"] as const;
 export type PermissionTypeValue = (typeof PERMISSION_TYPES)[number];
 export type PermissionStatusValue = "PENDING" | "GRANTED" | "DECLINED" | "WITHDRAWN";
 
@@ -9,7 +12,7 @@ export type PermissionStatusValue = "PENDING" | "GRANTED" | "DECLINED" | "WITHDR
 export function currentPermissions(
   rows: { type: PermissionTypeValue; status: PermissionStatusValue; recordedAt: Date }[],
 ): Record<PermissionTypeValue, PermissionStatusValue> {
-  const out = { INTERVIEW_PROCEED: "PENDING", WEBSITE_DATA_USE: "PENDING", INTERVIEW_ANSWERS_USE: "PENDING" } as Record<
+  const out = { INTERVIEW_PROCEED: "PENDING", WEBSITE_DATA_USE: "PENDING", INTERVIEW_ANSWERS_USE: "PENDING", LINKAGE: "PENDING" } as Record<
     PermissionTypeValue,
     PermissionStatusValue
   >;

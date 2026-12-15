@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { Prisma } from "@/generated/prisma/client";
 import { audit, assertExperimentAccess, type Actor } from "./access";
 import {
+  approvedRewardAmount,
   approvedUnder18RewardEligible,
   approvedWinnerCount,
   blockingPoliciesForLiveDraw,
@@ -60,6 +61,7 @@ export async function drawPreflight(actor: Actor, experimentId: string, isTest: 
   const problems: string[] = [];
   const warnings: string[] = [];
   let winnerCount: number | null = approvedWinnerCount(records);
+  let amountBdt: number | null = approvedRewardAmount(records);
   // Owner decision: under-18 entrants are never selected. A policy record that
   // says otherwise is reported, not followed.
   if (approvedUnder18RewardEligible(records) === true) {
@@ -70,10 +72,13 @@ export async function drawPreflight(actor: Actor, experimentId: string, isTest: 
 
   if (!isTest) {
     for (const k of blockingPoliciesForLiveDraw(records)) problems.push(`Pending decision: ${POLICY_DEFINITIONS[k].title}.`);
+    // An approved record from before the amount field existed: block rather than assume an amount.
+    if (winnerCount !== null && amountBdt === null) problems.push("The reward amount per winner has not been decided.");
   } else {
     // Test draws use synthetic entries only; pending policies don't block them,
-    // but the winner count must still be typed in explicitly.
+    // but the winner count and amount must still be typed in explicitly.
     winnerCount = null;
+    amountBdt = null;
   }
 
   const sessions = await prisma.streamSession.findMany({
@@ -87,10 +92,10 @@ export async function drawPreflight(actor: Actor, experimentId: string, isTest: 
   if (existing) problems.push("A finalized draw already exists. Void it with a recorded reason before drawing again.");
 
   const eligible = await drawEligibleEntries(experimentId, isTest);
-  return { problems, warnings, winnerCount, under18Eligible: false as const, eligibleCount: eligible.length, existingDrawId: existing?.id ?? null };
+  return { problems, warnings, winnerCount, amountBdt, under18Eligible: false as const, eligibleCount: eligible.length, existingDrawId: existing?.id ?? null };
 }
 
-export async function runDraw(actor: Actor, experimentId: string, isTest: boolean, requestedForTest?: number) {
+export async function runDraw(actor: Actor, experimentId: string, isTest: boolean, requestedForTest?: number, amountForTest?: number) {
   await assertExperimentAccess(actor, experimentId, "contact");
   const pre = await drawPreflight(actor, experimentId, isTest);
   if (pre.problems.length) throw new StudyRuleError(pre.problems.join(" "));
@@ -98,6 +103,11 @@ export async function runDraw(actor: Actor, experimentId: string, isTest: boolea
   const requested = isTest ? requestedForTest : pre.winnerCount;
   if (!requested || !Number.isInteger(requested) || requested < 1) {
     throw new StudyRuleError(isTest ? "Enter how many winners to draw for this test." : "The winner count has not been decided.");
+  }
+  // The amount each winner receives — never the database default.
+  const amount = isTest ? amountForTest : pre.amountBdt;
+  if (!amount || !Number.isInteger(amount) || amount < 1) {
+    throw new StudyRuleError(isTest ? "Enter the amount per winner for this test draw." : "The reward amount per winner has not been decided.");
   }
   const eligible = await drawEligibleEntries(experimentId, isTest);
   if (eligible.length < requested) {
@@ -117,9 +127,9 @@ export async function runDraw(actor: Actor, experimentId: string, isTest: boolea
           requestedWinnerCount: requested,
           eligibleCount: eligible.length,
           eligibleSnapshot: eligible.map((e) => ({ submissionId: e.id, responseCode: e.responseCode })) as Prisma.InputJsonValue,
-          method: `${DRAW_METHOD} Under-18 entries excluded${isTest ? " (test draw)" : ""}.`,
+          method: `${DRAW_METHOD} Under-18 entries excluded. BDT ${amount} per winner${isTest ? " (test draw)" : ""}.`,
           executedById: actor.id,
-          winners: { create: chosen.map((i, rank) => ({ submissionId: eligible[i].id, rank: rank + 1 })) },
+          winners: { create: chosen.map((i, rank) => ({ submissionId: eligible[i].id, rank: rank + 1, amountBdt: amount })) },
         },
       });
       await audit(tx, {
@@ -128,7 +138,7 @@ export async function runDraw(actor: Actor, experimentId: string, isTest: boolea
         entityType: "RewardDraw",
         entityId: draw.id,
         experimentId,
-        detail: { isTest, requested, eligibleCount: eligible.length },
+        detail: { isTest, requested, amountBdt: amount, eligibleCount: eligible.length },
       });
       return draw;
     });

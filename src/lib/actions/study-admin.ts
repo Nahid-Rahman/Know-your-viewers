@@ -24,6 +24,8 @@ import {
   promoteDuplicate,
   purgeResearchData,
   recordPermission,
+  removeIdentifiableData,
+  type RemovalReason,
   revealSubmissionContact,
   setDrawExclusion,
   setResearchExclusion,
@@ -175,7 +177,11 @@ export async function importPlatformMetricsAction(sessionId: string, csvText: st
 // --- Policies and access ------------------------------------------------------
 
 const policyValueSchemas: Partial<Record<PolicyKey, z.ZodType>> = {
-  WINNER_COUNT: z.object({ winnerCount: z.number().int().min(1).max(1000) }),
+  // Either may be left empty while pending; approval needs both (checked in savePolicyAction).
+  WINNER_COUNT: z.object({
+    winnerCount: z.number().int().min(1).max(1000).nullable().default(null),
+    amountBdt: z.number().int().min(1).max(100000).nullable().default(null),
+  }),
   UNDER18_CONTACT_AND_REWARD: z.object({ rewardEligible: z.boolean(), contactAllowed: z.boolean() }),
   RETENTION: z.object({
     contactDays: z.number().int().positive().nullable(),
@@ -198,6 +204,10 @@ export async function savePolicyAction(
     const value = schema && input.value !== null && input.value !== undefined ? schema.parse(input.value) : (input.value ?? null);
     if (input.status === "APPROVED") {
       if (schema && value === null) throw new StudyRuleError("Fill in the decided value before marking it approved.");
+      if (key === "WINNER_COUNT") {
+        const v = value as { winnerCount: number | null; amountBdt: number | null };
+        if (!v.winnerCount || !v.amountBdt) throw new StudyRuleError("Enter both the winner count and the amount per winner before marking it approved.");
+      }
       if (!input.approvalRef.trim() && !input.note.trim()) {
         throw new StudyRuleError("Record who approved it (approval reference or note).");
       }
@@ -254,8 +264,8 @@ export async function removeCollaboratorAction(experimentId: string, userId: str
 
 // --- Draw -------------------------------------------------------------------
 
-export async function runDrawAction(experimentId: string, isTest: boolean, testWinnerCount?: number) {
-  return run((a) => runDraw(a, experimentId, isTest, testWinnerCount).then((d) => ({ drawId: d.id })), [ADMIN]);
+export async function runDrawAction(experimentId: string, isTest: boolean, testWinnerCount?: number, testAmountBdt?: number) {
+  return run((a) => runDraw(a, experimentId, isTest, testWinnerCount, testAmountBdt).then((d) => ({ drawId: d.id })), [ADMIN]);
 }
 
 export async function voidDrawAction(drawId: string, reason: string) {
@@ -270,9 +280,16 @@ export async function updatePayoutAction(winnerId: string, payoutStatus: "PENDIN
 
 export async function recordPermissionAction(
   submissionId: string,
-  input: { type: PermissionTypeValue; status: PermissionStatusValue; noticeVersion: string; method: "PHONE_CALL" | "WHATSAPP" | "SMS" | "IN_PERSON" | "OTHER"; note: string },
+  input: {
+    type: PermissionTypeValue;
+    status: PermissionStatusValue;
+    noticeVersion: string;
+    method: "PHONE_CALL" | "WHATSAPP" | "SMS" | "IN_PERSON" | "OTHER";
+    note: string;
+    confirmNotesDeletion?: boolean;
+  },
 ) {
-  return run((a) => recordPermission(a, submissionId, input), [ADMIN]);
+  return run((a) => recordPermission(a, submissionId, { ...input, confirmNotesDeletion: input?.confirmNotesDeletion === true }), [ADMIN]);
 }
 
 export async function revealContactAction(submissionId: string, purpose: string) {
@@ -297,6 +314,23 @@ export async function promoteDuplicateAction(submissionId: string, reason: strin
 
 export async function purgeResearchDataAction(submissionId: string, dryRun: boolean) {
   return run((a) => purgeResearchData(a, submissionId, { dryRun }), [ADMIN]);
+}
+
+export async function removeIdentifiableDataAction(
+  submissionId: string,
+  input: { reason: RemovalReason; note: string; confirmedMinor: boolean; confirmCode: string; dryRun: boolean },
+) {
+  return run(
+    (a) =>
+      removeIdentifiableData(a, String(submissionId ?? ""), {
+        reason: input?.reason,
+        note: String(input?.note ?? ""),
+        confirmedMinor: input?.confirmedMinor === true,
+        confirmCode: String(input?.confirmCode ?? ""),
+        dryRun: input?.dryRun !== false,
+      }),
+    input?.dryRun === false ? [ADMIN] : [],
+  );
 }
 
 const followUpSchema = z.object({

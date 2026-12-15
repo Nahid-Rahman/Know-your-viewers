@@ -21,7 +21,8 @@ export const STUDY_EXPORTS = {
   },
   "research-interviews": {
     label: "Research analysis — interview answers",
-    description: "Interview summaries/themes only where interview-answer use is GRANTED and the submission is research-eligible. No identifiers.",
+    description:
+      "Interview summaries/themes where interview-answer use is GRANTED (adult, canonical, non-test, not excluded). study_id is filled only when linkage, website-data use and interview-answer use are all GRANTED; other rows are unlinked. No identifiers.",
     level: "read" as AccessLevel,
     sensitive: false,
   },
@@ -132,14 +133,36 @@ export async function buildStudyExport(actor: Actor, type: StudyExportType, expe
       s.followUp?.status ?? "NOT_CONTACTED", s.isTest,
     ]);
   } else if (type === "research-interviews") {
-    const subs = await researchEligibleSubmissions(experimentId);
-    const allowed = subs.filter((s) => currentPermissions(s.permissions).INTERVIEW_ANSWERS_USE === "GRANTED");
+    // Interview answers need only their own permission; website-data consent
+    // is not required to use them. Joining them to website data (study_id)
+    // needs the separate LINKAGE permission as well as both data permissions.
+    const subs = await prisma.submission.findMany({
+      where: { experimentId, isTest: false, status: "CANONICAL", ageGroup: { not: "BELOW_18" }, researchExcluded: false },
+      select: {
+        id: true, status: true, isTest: true, ageGroup: true, researchExcluded: true, researchDataPurgedAt: true,
+        permissions: { select: { type: true, status: true, recordedAt: true } },
+      },
+    });
+    const linkable = new Set<string>();
+    const allowed = subs.filter((s) => {
+      const p = currentPermissions(s.permissions);
+      if (p.INTERVIEW_ANSWERS_USE !== "GRANTED") return false;
+      if (p.LINKAGE === "GRANTED" && evaluateResearchEligibility(s).status === "ELIGIBLE") linkable.add(s.id);
+      return true;
+    });
     const interviews = await prisma.submissionInterview.findMany({
       where: { submissionId: { in: allowed.map((s) => s.id) }, status: "COMPLETED" },
       orderBy: { createdAt: "asc" },
     });
-    headers = ["study_id", "interview_id", "script_version", "duration_minutes", "themes", "summary"];
-    rows = interviews.map((i) => [i.submissionId, i.id, i.scriptVersion ?? "", i.durationMinutes ?? "", i.themes, i.summary ?? ""]);
+    const linked = interviews.filter((i) => linkable.has(i.submissionId));
+    // Unlinked rows carry no submission reference and are not in entry order,
+    // so their position can't be matched against the submissions export.
+    const unlinked = interviews.filter((i) => !linkable.has(i.submissionId)).sort((a, b) => a.id.localeCompare(b.id));
+    headers = ["study_id", "linked", "interview_id", "script_version", "duration_minutes", "themes", "summary"];
+    rows = [...linked, ...unlinked].map((i) => {
+      const isLinked = linkable.has(i.submissionId);
+      return [isLinked ? i.submissionId : "", isLinked, i.id, i.scriptVersion ?? "", i.durationMinutes ?? "", i.themes, i.summary ?? ""];
+    });
   } else if (type === "aggregate-funnel") {
     const sessions = await prisma.streamSession.findMany({
       where: { experimentId, sessionType: "STUDY", ...(includeTest ? {} : { collectionMode: "LIVE" }) },
@@ -216,13 +239,13 @@ export async function buildStudyExport(actor: Actor, type: StudyExportType, expe
       include: { contact: true, followUp: true, permissions: true },
       orderBy: { submittedAt: "asc" },
     });
-    headers = ["response_code", "submitted_at", "name", "phone", "age_group", "follow_up_status", "interview_proceed", "website_data_use", "interview_answers_use"];
+    headers = ["response_code", "submitted_at", "name", "phone", "age_group", "follow_up_status", "interview_proceed", "website_data_use", "interview_answers_use", "data_linkage"];
     rows = subs.map((s) => {
       const p = currentPermissions(s.permissions);
       return [
         s.responseCode, s.submittedAt, s.contact?.encryptedName ? decryptContact(s.contact.encryptedName) : "",
         s.contact?.encryptedPhone ? decryptContact(s.contact.encryptedPhone) : "(removed)",
-        AGE_GROUP_LABELS[s.ageGroup], s.followUp?.status ?? "NOT_CONTACTED", p.INTERVIEW_PROCEED, p.WEBSITE_DATA_USE, p.INTERVIEW_ANSWERS_USE,
+        AGE_GROUP_LABELS[s.ageGroup], s.followUp?.status ?? "NOT_CONTACTED", p.INTERVIEW_PROCEED, p.WEBSITE_DATA_USE, p.INTERVIEW_ANSWERS_USE, p.LINKAGE,
       ];
     });
   } else if (type === "reward-administration") {

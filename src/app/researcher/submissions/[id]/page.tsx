@@ -22,6 +22,7 @@ import {
   InterviewForm,
   PermissionForm,
   PurgeResearchData,
+  RemoveIdentifiableDataForm,
   ResearchExclusionForm,
   RevealContact,
 } from "@/features/study-admin/submission-forms";
@@ -69,6 +70,7 @@ export default async function SubmissionDetailPage({ params }: PageProps<"/resea
     prisma.user.findMany({ where: { role: "RESEARCHER" }, select: { id: true, name: true }, orderBy: { name: "asc" } }),
   ]);
   const perms = currentPermissions(s.permissions);
+  const removal = auditEntries.find((e) => e.action === "IDENTIFIABLE_DATA_REMOVED") ?? null;
   // Same evaluator as the list, the research export and the stats.
   const el = (await evaluateRows([s])).get(s.id)!;
   const has = (r: EligibilityReason) => el.reasons.includes(r);
@@ -225,11 +227,24 @@ export default async function SubmissionDetailPage({ params }: PageProps<"/resea
         )}
       </Section>
 
+      {canContact && (
+        <Section title="Remove identifiable data">
+          {removal && (
+            <p className="mb-3 text-sm">
+              Identifiable data removed {formatStudyTime(removal.createdAt)} (reason:{" "}
+              {String((removal.detail as { reason?: string } | null)?.reason ?? "—").replace(/_/g, " ").toLowerCase()}).
+            </p>
+          )}
+          <RemoveIdentifiableDataForm submissionId={s.id} responseCode={s.responseCode} selfReportedUnder18={s.ageGroup === "BELOW_18"} />
+        </Section>
+      )}
+
       <Section title="Permissions">
         <div className="mb-3 flex flex-wrap gap-4 text-sm">
           <span>Proceed with interview: <StatusBadge status={perms.INTERVIEW_PROCEED} /></span>
           <span>Website data use: <StatusBadge status={perms.WEBSITE_DATA_USE} /></span>
           <span>Interview answers use: <StatusBadge status={perms.INTERVIEW_ANSWERS_USE} /></span>
+          <span>Data linkage: <StatusBadge status={perms.LINKAGE} /></span>
         </div>
         <p className="mb-2 text-xs text-muted-foreground">
           Each permission is recorded separately with its script version — one answer is never copied into another. A later interview

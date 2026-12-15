@@ -21,9 +21,18 @@ export async function recordPermission(
     noticeVersion: string;
     method: "PHONE_CALL" | "WHATSAPP" | "SMS" | "IN_PERSON" | "OTHER";
     note?: string | null;
+    /** Required to withdraw interview-answer use: it permanently deletes the interview notes. */
+    confirmNotesDeletion?: boolean;
   },
 ) {
   const submission = await getAccessibleSubmission(actor, submissionId, "write");
+  // Only withdrawing interview-answer use deletes interview notes. Website-data
+  // or linkage withdrawal leaves them (they stay usable under their own consent);
+  // reward eligibility is never touched here.
+  const deletesNotes = input.type === "INTERVIEW_ANSWERS_USE" && input.status === "WITHDRAWN";
+  if (deletesNotes && input.confirmNotesDeletion !== true) {
+    throw new StudyRuleError("Withdrawing interview-answer use permanently deletes this person's interview notes. Confirm to continue.");
+  }
   if (!PERMISSION_TYPES.includes(input.type)) throw new StudyRuleError("Unknown permission type.");
   if (!input.noticeVersion.trim()) throw new StudyRuleError("Record which notice/script version was used.");
   if (input.status === "WITHDRAWN") {
@@ -52,6 +61,23 @@ export async function recordPermission(
       experimentId: submission.experimentId,
       detail: { permissionId: row.id, type: input.type, status: input.status, noticeVersion: row.noticeVersion },
     });
+    if (deletesNotes) {
+      // Keep the interview record (that it took place, mode, duration, script
+      // version) for participation counts; delete what the person said.
+      const cleared = await tx.submissionInterview.updateMany({
+        where: { submissionId },
+        data: { summary: null, themes: [], notes: null },
+      });
+      await audit(tx, {
+        actorId: actor.id,
+        action: "INTERVIEW_NOTES_DELETED",
+        entityType: "Submission",
+        entityId: submissionId,
+        experimentId: submission.experimentId,
+        // Counts only — never the deleted content.
+        detail: { permissionId: row.id, reason: "INTERVIEW_ANSWERS_USE withdrawn", interviewsCleared: cleared.count },
+      });
+    }
   });
 }
 
@@ -275,6 +301,157 @@ export async function purgeResearchData(actor: Actor, submissionId: string, opts
       entityId: submissionId,
       experimentId: s.experimentId,
       detail: plan,
+    });
+  });
+  return plan;
+}
+
+// --- Remove identifiable data (M2) -------------------------------------------
+
+export const REMOVAL_REASONS = ["UNDER_18", "UNREACHABLE", "DECLINED"] as const;
+export type RemovalReason = (typeof REMOVAL_REASONS)[number];
+
+const CONTACT_FIELDS = [
+  ["encryptedName", "name"],
+  ["encryptedPhone", "phone"],
+  ["encryptedEmail", "email"],
+  ["encryptedIgn", "ign"],
+  ["encryptedSocial", "social (legacy)"],
+  ["encryptedDiscord", "discord"],
+  ["encryptedFacebook", "facebook"],
+] as const;
+
+export type RemovalPlan = {
+  blockers: string[];
+  fieldsWithData: string[];
+  notesToClear: number;
+  supportRequestsToPurge: number;
+  /** A confirmed minor whose entry will also be excluded from the draw (F3a). */
+  drawExclusionWillBeSet: boolean;
+  /** A confirmed minor who is a winner of a finalized draw: void and redraw per procedure 6.2. */
+  winnerNeedsVoid: boolean;
+};
+
+/**
+ * Removes one submission's identifiable personal data for an approved reason
+ * (under 18, unreachable, declined). Keeps the submission row, its Yes/No
+ * flags, events, visits, spins and any draw record, so aggregate statistics
+ * and the draw history are unchanged. Never destroys a pending prize claim.
+ * Always preview with dryRun first; the real run needs the response code
+ * typed back as confirmation.
+ */
+export async function removeIdentifiableData(
+  actor: Actor,
+  submissionId: string,
+  input: { reason: RemovalReason; note: string; confirmedMinor?: boolean; confirmCode?: string; dryRun: boolean },
+): Promise<RemovalPlan> {
+  const s = await getAccessibleSubmission(actor, submissionId, "contact");
+  if (!REMOVAL_REASONS.includes(input.reason)) throw new StudyRuleError("Unknown reason.");
+  const note = input.note.trim();
+
+  const [contact, followUp, attemptNotes, support, permissionRows, wins, finalizedDraw] = await Promise.all([
+    prisma.submissionContact.findUnique({ where: { submissionId } }),
+    prisma.submissionFollowUp.findUnique({ where: { submissionId } }),
+    prisma.submissionContactAttempt.count({ where: { submissionId, note: { not: null } } }),
+    prisma.supportRequest.count({ where: { responseCode: s.responseCode, purgedAt: null } }),
+    prisma.dataUsePermission.findMany({ where: { submissionId } }),
+    prisma.drawWinner.findMany({ where: { submissionId, draw: { status: "FINALIZED" } }, select: { payoutStatus: true } }),
+    prisma.rewardDraw.findFirst({ where: { experimentId: s.experimentId, isTest: s.isTest, status: "FINALIZED" }, select: { id: true } }),
+  ]);
+
+  const fieldsWithData = CONTACT_FIELDS.filter(([col]) => contact?.[col]).map(([, label]) => label);
+  const notesToClear = attemptNotes + (followUp?.notes ? 1 : 0);
+  const drawEligible = s.status === "CANONICAL" && !s.drawExcluded && s.ageGroup !== "BELOW_18";
+  // A prize claim is still open while the entry could win a draw that hasn't
+  // happened, or has won one whose payout isn't closed.
+  const openPrizeClaim =
+    (drawEligible && !finalizedDraw) || wins.some((w) => w.payoutStatus === "PENDING" || w.payoutStatus === "PAID");
+
+  const blockers: string[] = [];
+  if (note.length < 10) blockers.push("Write a note of at least 10 characters explaining the removal (no personal details).");
+  if (!fieldsWithData.length && !notesToClear && !support) blockers.push("No identifiable data is left on this entry.");
+  let drawExclusionWillBeSet = false;
+  let winnerNeedsVoid = false;
+  if (input.reason === "UNDER_18") {
+    if (s.ageGroup !== "BELOW_18" && !input.confirmedMinor) {
+      blockers.push("This entry did not select “Below 18”. Tick “confirmed under 18” and say how it was confirmed in the note.");
+    }
+    if (s.ageGroup !== "BELOW_18" && input.confirmedMinor) {
+      drawExclusionWillBeSet = !s.drawExcluded && !finalizedDraw;
+      winnerNeedsVoid = wins.length > 0;
+    }
+  } else if (input.reason === "UNREACHABLE") {
+    if (followUp?.status !== "UNREACHABLE") blockers.push("The follow-up status is not “Unreachable” (procedure: 3 attempts within 7 days).");
+    if (openPrizeClaim) blockers.push("This entry may still have a prize claim (draw not finalized yet, or a winner whose payout isn't closed).");
+  } else if (input.reason === "DECLINED") {
+    const web = currentPermissions(permissionRows).WEBSITE_DATA_USE;
+    if (web !== "DECLINED" && web !== "WITHDRAWN") blockers.push("Website-data use is not recorded as declined or withdrawn.");
+    if (openPrizeClaim) blockers.push("This entry may still have a prize claim (draw not finalized yet, or a winner whose payout isn't closed).");
+  }
+
+  const plan: RemovalPlan = { blockers, fieldsWithData, notesToClear, supportRequestsToPurge: support, drawExclusionWillBeSet, winnerNeedsVoid };
+  if (input.dryRun) return plan;
+  if (blockers.length) throw new StudyRuleError(blockers.join(" "));
+  if ((input.confirmCode ?? "").trim().toUpperCase() !== s.responseCode) {
+    throw new StudyRuleError("Type the entry's response code exactly to confirm.");
+  }
+
+  const now = new Date();
+  await prisma.$transaction(async (tx) => {
+    if (contact) {
+      await tx.submissionContact.update({
+        where: { submissionId },
+        data: {
+          encryptedName: null,
+          encryptedPhone: null,
+          phoneTail: null,
+          encryptedEmail: null,
+          encryptedIgn: null,
+          encryptedSocial: null,
+          encryptedDiscord: null,
+          encryptedFacebook: null,
+          phonePurgedAt: contact.phonePurgedAt ?? now,
+          optionalPurgedAt: contact.optionalPurgedAt ?? now,
+        },
+      });
+    }
+    await tx.submissionFollowUp.updateMany({ where: { submissionId }, data: { notes: null } });
+    await tx.submissionContactAttempt.updateMany({ where: { submissionId }, data: { note: null } });
+    const purged = await tx.supportRequest.updateMany({
+      where: { responseCode: s.responseCode, purgedAt: null },
+      data: { emailOrPhone: null, message: null, streamNickname: null, encryptedContact: null, encryptedMessage: null, encryptedNickname: null, purgedAt: now },
+    });
+    if (drawExclusionWillBeSet) {
+      await tx.submission.update({
+        where: { id: submissionId },
+        data: { drawExcluded: true, drawExclusionNote: "Confirmed under 18 (identifiable data removed)." },
+      });
+      await audit(tx, {
+        actorId: actor.id,
+        action: "DRAW_EXCLUDED",
+        entityType: "Submission",
+        entityId: submissionId,
+        experimentId: s.experimentId,
+        detail: { note: "Confirmed under 18 (identifiable data removed)." },
+      });
+    }
+    await audit(tx, {
+      actorId: actor.id,
+      action: "IDENTIFIABLE_DATA_REMOVED",
+      entityType: "Submission",
+      entityId: submissionId,
+      experimentId: s.experimentId,
+      // Field names and counts only — never values.
+      detail: {
+        reason: input.reason,
+        note: note.slice(0, 500),
+        confirmedMinor: Boolean(input.confirmedMinor && s.ageGroup !== "BELOW_18"),
+        fieldsRemoved: fieldsWithData,
+        notesCleared: notesToClear,
+        supportRequestsPurged: purged.count,
+        drawExcluded: drawExclusionWillBeSet,
+        winnerNeedsVoid,
+      },
     });
   });
   return plan;
