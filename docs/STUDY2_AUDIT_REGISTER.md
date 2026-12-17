@@ -767,3 +767,23 @@ Production QA was approved by the owner. A dedicated TEST session `722cda0e` ("P
 - The earlier exposure check covered the local key only, and the production key's exposure is unverified.
 - Any local script that decrypts or hashes phones against production gives wrong results.
 - Decryption on production (contact reveal, the operational-followup and reward-administration exports) has to be checked in the live panel.
+
+## M3 and M7 — local implementation (2026-12-17)
+
+Owner asked to build M3 and M7. Implemented on `study-revision-v2`; **production migration and deploy not done yet** (needs the owner's go-ahead).
+
+**Migration D1** `20261217000000_session_aggregate_counts`: one new table `session_aggregate_counts` (session id, metric, count). Additive, RLS on, no existing row changes. It stores counts only, never a visit, visitor or submission id.
+
+**M3 (F10 Option B).** The decline purge first adds the decliner's events to the per-session counters, then deletes them. A visit counts once per stage, when its last event of that type is removed. The funnel, attempt outcomes, phase split and aggregate export add the counters, so their totals are the same before and after a purge (tested, including two purges on one visit).
+
+**M7 (F8.2), owner choice "non-submitter only".** Driven by the approved `eventDays` period, per whole visit (a visit is past the period when its last activity is):
+- Events of those visits: counted, then deleted.
+- Visits with no submission: counted (total and by stream phase), then deleted with their spin.
+- Browser visitors left with no visit and no submission: deleted. Visitors also seen in another campaign or recently are kept.
+- Submitters' browser visitors: the cookie hash is replaced (`unlinked:…`), so the cookie no longer links. Visit and submission rows stay.
+- Expired rate-limit rows (window older than 24 h): deleted on every run, all campaigns, whatever the decisions.
+- Without an approved `eventDays`, no website data is touched (unchanged rule).
+
+Limits (by design): durations, traffic time series and the "browsers" count cover only the rows still stored; deleted visits are counted in visits, stages, events and phase split only. Local backups from `npm run backup` still have to be deleted by hand at the deletion date.
+
+Verification: 5 new integration tests; full suite 140/140; typecheck and lint pass (2 warnings in the untracked `.localdb/startnow.mjs`, not project code). `next build --webpack` compiles. The default Turbopack build fails on this machine with a Google Fonts loader error, on the unchanged code too, so it is local and not from this change.

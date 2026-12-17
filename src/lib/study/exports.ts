@@ -192,8 +192,9 @@ export async function buildStudyExport(actor: Actor, type: StudyExportType, expe
         phaseSplit(s.id),
       ]);
       const base = [s.id, s.streamer.displayName, s.streamTitle ?? ""];
-      rows.push([...base, "visits", f.visits, "distinct visits"]);
-      rows.push([...base, "estimated_browsers", f.estimatedBrowsers, "distinct browser identifiers (not people)"]);
+      rows.push([...base, "visits", f.visits, "distinct visits; includes deleted visits kept as anonymous counts"]);
+      rows.push([...base, "visits_removed_counted", f.removedVisitsCounted, "of visits: rows deleted by retention, kept only as counts"]);
+      rows.push([...base, "estimated_browsers", f.estimatedBrowsers, "distinct browser identifiers (not people) among stored visits"]);
       for (const st of f.stages) rows.push([...base, `visits_${st.type.toLowerCase()}`, st.visits, "distinct visits reaching stage"]);
       rows.push([...base, "submissions_saved", sum.saved, "all saved submissions incl. duplicates"]);
       rows.push([...base, "submissions_canonical", sum.canonical, "one per phone per campaign"]);

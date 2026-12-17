@@ -81,7 +81,10 @@ export default async function PolicyPage({ params }: PageProps<"/researcher/expe
               <ul className="mt-1 list-disc pl-5 text-sm text-muted-foreground">
                 <li>Phone numbers to remove: {retention.phonesToRemove} (held for unpaid winners: {retention.phonesHeldForUnpaidWinners})</li>
                 <li>Submissions with optional fields to clear: {retention.optionalFieldRowsToClear}</li>
-                <li>Website events to delete: {retention.eventsToDelete}</li>
+                <li>Website events to delete (visits past the period; counted first as anonymous totals): {retention.eventsToDelete}</li>
+                <li>Visits without a submission to delete: {retention.nonSubmitterVisitsToDelete} (spins: {retention.spinsToDelete})</li>
+                <li>Browser identifiers to delete: {retention.browserVisitorsToDelete}; submitters&apos; browser cookies to unlink: {retention.browserCookiesToUnlink}</li>
+                <li>Expired rate-limit rows to delete (all campaigns): {retention.rateLimitRowsToDelete}</li>
                 <li>
                   Support requests to purge (linked to this campaign by response code): {retention.supportRequestsToPurge}
                   {retention.supportRequestsUnassignedSkipped > 0 && (

@@ -4,6 +4,7 @@ import { decryptContact } from "@/lib/crypto";
 import { audit, getAccessibleSubmission, type Actor } from "./access";
 import { StudyRuleError } from "./sessions";
 import { evaluateResearchEligibility } from "./eligibility";
+import { foldAndDeleteEvents } from "./aggregates";
 
 export { PERMISSION_TYPES, currentPermissions, type PermissionStatusValue, type PermissionTypeValue } from "./permissions";
 import { PERMISSION_TYPES, currentPermissions, type PermissionStatusValue, type PermissionTypeValue } from "./permissions";
@@ -280,7 +281,9 @@ export async function purgeResearchData(actor: Actor, submissionId: string, opts
   if (opts.dryRun) return plan;
 
   await prisma.$transaction(async (tx) => {
-    await tx.studyEvent.deleteMany({ where: eventWhere });
+    // M3: the events first go into the anonymous per-session counters, so the
+    // funnel and aggregate export keep counting this visit (F10 Option B).
+    await foldAndDeleteEvents(tx, eventWhere);
     await tx.submissionContact.update({
       where: { submissionId },
       data: {

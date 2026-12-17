@@ -211,7 +211,14 @@ export default async function SessionDetailPage({ params, searchParams }: PagePr
                 </TableHeader>
                 <TableBody>
                   <TableRow>
-                    <TableCell>All visits ({funnel.estimatedBrowsers} browsers)</TableCell>
+                    <TableCell>
+                      All visits ({funnel.estimatedBrowsers} browsers)
+                      {funnel.removedVisitsCounted > 0 && (
+                        <span className="block text-xs text-muted-foreground">
+                          Includes {funnel.removedVisitsCounted} deleted visit(s) kept only as anonymous counts; browsers count stored visits only.
+                        </span>
+                      )}
+                    </TableCell>
                     <TableCell className="text-right">{funnel.visits}</TableCell>
                     <TableCell /><TableCell /><TableCell />
                   </TableRow>

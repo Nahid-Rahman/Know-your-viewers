@@ -447,6 +447,7 @@ model StreamSession {
   annotations     SessionAnnotation[]
   platformMetrics PlatformMetric[]
   timingChanges   SessionTimingChange[]
+  aggregateCounts SessionAggregateCount[]
 
   @@index([experimentId])
   @@index([streamerId])
@@ -1464,6 +1465,26 @@ model AuditLog {
 
 // Fixed-window counters keyed by an HMAC of (scope, visitor or IP) — the raw
 // IP is never stored.
+// Anonymous per-session counts kept when individual rows are deleted (a
+// decline purge, M3; the retention run, M7). No visit, visitor or submission
+// id is stored. Stats add these to the counts of the rows still present, so
+// the dashboard, funnel and aggregate export stay consistent.
+// metric: "visits", "phase_visits:<PHASE>", "stage:<EventType>" (distinct
+// visits that reached the type), "events:<EventType>" (event rows),
+// "reason:<code>" (validation-failure reasons).
+model SessionAggregateCount {
+  id              String   @id @default(uuid())
+  streamSessionId String
+  metric          String
+  count           Int      @default(0)
+  updatedAt       DateTime @updatedAt
+
+  streamSession StreamSession @relation(fields: [streamSessionId], references: [id], onDelete: Cascade)
+
+  @@unique([streamSessionId, metric])
+  @@map("session_aggregate_counts")
+}
+
 model RateLimitBucket {
   key         String   @id
   windowStart DateTime

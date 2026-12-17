@@ -333,6 +333,7 @@ export function PurgeResearchData({ submissionId }: { submissionId: string }) {
       ) : (
         <div className="rounded-lg border border-border p-3">
           <p>Will delete {plan.eventsToDelete} website event(s){plan.optionalFieldsCleared ? ", clear email/IGN/social" : ""}.</p>
+          <p className="text-muted-foreground">The deleted events stay in the session&apos;s anonymous totals (funnel and aggregate export), with no link to this entry.</p>
           <p className="text-muted-foreground">
             {plan.phoneKeptForPrize
               ? "Phone is kept: this entry still has a reward entitlement (until retention applies)."

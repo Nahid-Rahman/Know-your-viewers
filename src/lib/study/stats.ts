@@ -4,11 +4,15 @@ import { Prisma } from "@/generated/prisma/client";
 import { analyticsPhase } from "./session-state";
 import { describeDurations, FUNNEL_GROUPS, funnelGroupFor, type FunnelGroup } from "./activity";
 import { PUBLIC_ROUTE_KEYS, type PublicRouteKey } from "./constants";
+import { countersWithPrefix, sessionCounters } from "./aggregates";
 
 /**
  * Website funnel for one study session. Every stage counts DISTINCT VISITS
  * that reached it (not raw event rows), so stages are comparable; event
  * totals are reported separately. Rates state their denominator.
+ * Rows deleted by a decline purge or the retention run are included through
+ * the anonymous per-session counters (aggregates.ts), so the totals do not
+ * change when individual rows are removed.
  */
 export async function sessionFunnel(sessionId: string) {
   const stageTypes = [
@@ -22,15 +26,21 @@ export async function sessionFunnel(sessionId: string) {
     ["Confirmation viewed", "CONFIRMATION_VIEWED"],
   ] as const;
 
-  const [visits, browsers, stageRows, eventTotals] = await Promise.all([
+  const [liveVisits, browsers, stageRows, eventTotals, counters] = await Promise.all([
     prisma.visit.count({ where: { streamSessionId: sessionId } }),
     prisma.visit.groupBy({ by: ["visitorId"], where: { streamSessionId: sessionId } }).then((r) => r.length),
     prisma.$queryRaw<{ type: string; visits: bigint }[]>`
       SELECT type::text AS type, COUNT(DISTINCT "visitId") AS visits
       FROM study_events WHERE "streamSessionId" = ${sessionId} GROUP BY type`,
     prisma.studyEvent.groupBy({ by: ["type"], where: { streamSessionId: sessionId }, _count: { _all: true } }),
+    sessionCounters(sessionId),
   ]);
+  const removedVisits = counters.get("visits") ?? 0;
+  const visits = liveVisits + removedVisits;
   const byType = new Map(stageRows.map((r) => [r.type, Number(r.visits)]));
+  for (const [t, n] of countersWithPrefix(counters, "stage:")) byType.set(t, (byType.get(t) ?? 0) + n);
+  const totals = new Map(eventTotals.map((e) => [e.type as string, e._count._all]));
+  for (const [t, n] of countersWithPrefix(counters, "events:")) totals.set(t, (totals.get(t) ?? 0) + n);
   const landing = byType.get("LANDING_VIEWED") ?? 0;
   let previous: number | null = null;
   const stages = stageTypes.map(([label, type]) => {
@@ -50,9 +60,12 @@ export async function sessionFunnel(sessionId: string) {
 
   return {
     visits,
+    // Of `visits`: deleted visit rows kept only as anonymous counts.
+    removedVisitsCounted: removedVisits,
+    // Browsers among the visit rows still stored; deleted visits aren't counted here.
     estimatedBrowsers: browsers,
     stages,
-    eventTotals: Object.fromEntries(eventTotals.map((e) => [e.type, e._count._all])),
+    eventTotals: Object.fromEntries(totals),
   };
 }
 
@@ -155,6 +168,7 @@ export async function phaseSplit(sessionId: string) {
   const empty = () => ({ PRE_STREAM: 0, LIVE: 0, POST_STREAM: 0, UNKNOWN: 0 });
   const v = empty();
   const s = empty();
+  for (const [p, n] of countersWithPrefix(await sessionCounters(sessionId), "phase_visits:")) if (p in v) v[p as keyof typeof v] += n;
   for (const x of visits) v[analyticsPhase(session, x.startedAt)]++;
   for (const x of subs) s[analyticsPhase(session, x.submittedAt)]++;
   return { visits: v, canonicalSubmissions: s, hasActualStart: Boolean(session.actualStartAt), hasActualEnd: Boolean(session.actualEndAt) };
@@ -180,11 +194,19 @@ export async function attemptOutcomes(sessionId: string) {
       WHERE "streamSessionId" = ${sessionId} AND type::text = 'SUBMISSION_VALIDATION_FAILED'
       GROUP BY r ORDER BY r`,
   ]);
+  const counters = await sessionCounters(sessionId);
   const by = new Map(rows.map((r) => [r.type, { events: Number(r.events), visits: Number(r.visits) }]));
+  const folded = (t: string) => ({ events: counters.get(`events:${t}`) ?? 0, visits: counters.get(`stage:${t}`) ?? 0 });
+  const reasonCounts = new Map(reasons.map((r) => [r.reason, Number(r.n)]));
+  for (const [r, n] of countersWithPrefix(counters, "reason:")) reasonCounts.set(r, (reasonCounts.get(r) ?? 0) + n);
   return {
-    stages: types.map((t) => ({ type: t, ...(by.get(t) ?? { events: 0, visits: 0 }) })),
+    stages: types.map((t) => {
+      const live = by.get(t) ?? { events: 0, visits: 0 };
+      const f = folded(t);
+      return { type: t, events: live.events + f.events, visits: live.visits + f.visits };
+    }),
     // Count of failed attempts mentioning each reason (an attempt can have several).
-    validationReasons: reasons.map((r) => ({ reason: r.reason, attempts: Number(r.n) })),
+    validationReasons: [...reasonCounts].sort(([a], [b]) => a.localeCompare(b)).map(([reason, attempts]) => ({ reason, attempts })),
   };
 }
 
