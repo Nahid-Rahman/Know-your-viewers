@@ -787,3 +787,10 @@ Owner asked to build M3 and M7. Implemented on `study-revision-v2`; **production
 Limits (by design): durations, traffic time series and the "browsers" count cover only the rows still stored; deleted visits are counted in visits, stages, events and phase split only. Local backups from `npm run backup` still have to be deleted by hand at the deletion date.
 
 Verification: 5 new integration tests; full suite 140/140; typecheck and lint pass (2 warnings in the untracked `.localdb/startnow.mjs`, not project code). `next build --webpack` compiles. The default Turbopack build fails on this machine with a Google Fonts loader error, on the unchanged code too, so it is local and not from this change.
+
+## M5 decision: under-18 confirmation (2026-12-17)
+
+Owner decision, with the supervisor's instruction: entrants who choose "Below 18" see exactly the same confirmation as everyone else. Nothing on the site tells them that they are excluded from the draw. This replaces the earlier F7 line "no misleading confirmation" and M5 part 1 (truthful confirmation). No code change: the current behaviour already matches.
+- Unchanged: under-18 entries stay excluded from the draw and from individual-level research, and are never contacted.
+- Must be covered in the ethics application: under-18 entrants are led to believe their entry is in the draw (deception involving minors), how and whether they are ever told, and the handling of their identifiable data (M2 action / M5 part 2).
+- M5 part 2 (discard at receipt) is still open with ethics.
