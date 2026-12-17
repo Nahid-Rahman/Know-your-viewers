@@ -305,7 +305,7 @@ export async function purgeResearchData(actor: Actor, submissionId: string, opts
       experimentId: s.experimentId,
       detail: plan,
     });
-  });
+  }, { timeout: 30_000, maxWait: 10_000 });
   return plan;
 }
 

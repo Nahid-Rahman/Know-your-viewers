@@ -29,16 +29,17 @@ function add(counts: Counts, sessionId: string, metric: string, n = 1) {
   counts.set(sessionId, m);
 }
 
+/** One statement for all counters: the DB can be far from the server, so round trips are kept low. */
 async function writeCounts(tx: Tx, counts: Counts) {
-  for (const [streamSessionId, metrics] of counts) {
-    for (const [metric, n] of metrics) {
-      await tx.sessionAggregateCount.upsert({
-        where: { streamSessionId_metric: { streamSessionId, metric } },
-        create: { streamSessionId, metric, count: n },
-        update: { count: { increment: n } },
-      });
-    }
-  }
+  const rows: [string, string, number][] = [];
+  for (const [sid, metrics] of counts) for (const [metric, n] of metrics) rows.push([sid, metric, n]);
+  if (!rows.length) return;
+  await tx.$executeRaw`
+    INSERT INTO session_aggregate_counts (id, "streamSessionId", metric, count, "updatedAt")
+    SELECT gen_random_uuid()::text, r.sid, r.metric, r.n, now()
+    FROM unnest(${rows.map((r) => r[0])}::text[], ${rows.map((r) => r[1])}::text[], ${rows.map((r) => r[2])}::int[]) AS r(sid, metric, n)
+    ON CONFLICT ("streamSessionId", metric)
+    DO UPDATE SET count = session_aggregate_counts.count + EXCLUDED.count, "updatedAt" = now()`;
 }
 
 function reasonsOf(detail: unknown): string[] {
