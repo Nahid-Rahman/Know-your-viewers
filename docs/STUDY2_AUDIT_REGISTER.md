@@ -800,3 +800,16 @@ Owner decision, with the supervisor's instruction: entrants who choose "Below 18
 Owner decision, per the supervisor: the supervisor does the winner draw manually from participant numbers, including any slight extra chance for optional disclosure. No website change for M8 (weighted draw) or M9 (shortfall draw). The panel's draw stays as it is, unused for the real draw. The supervisor wants the experiment run first.
 - To record before the draw: the list the supervisor draws from (which entries count, e.g. canonical, 18+, not draw-excluded), the weighting he applies, and the result, so the draw can be described in the thesis.
 - Open: how the winners are entered back for payout records (panel draw record or outside the panel).
+
+## LIVE decisions recorded in production (2026-12-17)
+
+The owner reported that the supervisor has approved everything and asked for the decisions to be recorded. Recorded directly in the production DB as APPROVED (approval ref "Supervisor approval"), each with an audit row:
+- Experiment ethics reference: the seed placeholder `IRB-2026-0417` was replaced with "No IRB required (supervisor decision, 2026-12-17)". Supervisor's reason: under-18 data is used only in aggregate statistics.
+- UNDER18_CONTACT_AND_REWARD: not reward-eligible, never contacted.
+- UNDER18_COLLECTION: current flow, same confirmation as everyone.
+- PARTIAL_DISCLOSURE: predetermined bKash landing, display-only items, under-18 same confirmation, phone-only debrief.
+- REWARD_PRESENTATION: the current 10-item wheel; wording revised by the supervisor after the experiment; manual draw.
+- RETENTION: everything deleted no later than thesis submission + 90 days; day counts left empty, so the retention run deletes nothing until they are set on that date.
+- COLLECTION_NOTICE v1 (the text drafted from the F8.3 content; the owner chose it). Shown on the homepage hero during sessions.
+
+Not recorded: WINNER_COUNT (the supervisor draws manually; not needed for collection). Result: LIVE activation is no longer blocked by the app.
