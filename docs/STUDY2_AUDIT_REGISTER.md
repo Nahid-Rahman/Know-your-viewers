@@ -794,3 +794,9 @@ Owner decision, with the supervisor's instruction: entrants who choose "Below 18
 - Unchanged: under-18 entries stay excluded from the draw and from individual-level research, and are never contacted.
 - Must be covered in the ethics application: under-18 entrants are led to believe their entry is in the draw (deception involving minors), how and whether they are ever told, and the handling of their identifiable data (M2 action / M5 part 2).
 - M5 part 2 (discard at receipt) is still open with ethics.
+
+## M8 / M9 decision: manual draw by the supervisor (2026-12-17)
+
+Owner decision, per the supervisor: the supervisor does the winner draw manually from participant numbers, including any slight extra chance for optional disclosure. No website change for M8 (weighted draw) or M9 (shortfall draw). The panel's draw stays as it is, unused for the real draw. The supervisor wants the experiment run first.
+- To record before the draw: the list the supervisor draws from (which entries count, e.g. canonical, 18+, not draw-excluded), the weighting he applies, and the result, so the draw can be described in the thesis.
+- Open: how the winners are entered back for payout records (panel draw record or outside the panel).
