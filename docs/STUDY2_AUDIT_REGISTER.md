@@ -813,3 +813,28 @@ The owner reported that the supervisor has approved everything and asked for the
 - COLLECTION_NOTICE v1 (the text drafted from the F8.3 content; the owner chose it). Shown on the homepage hero during sessions.
 
 Not recorded: WINNER_COUNT (the supervisor draws manually; not needed for collection). Result: LIVE activation is no longer blocked by the app.
+
+## Full test run (2026-12-17/18)
+
+Owner asked for a full test of every type and age group. Production TEST session `0c6a469d` ("PROD QA full test 2026-12-17 (delete after)") was created, used and closed. A finalized test draw from 2026-12-15 was voided with a QA reason so a new test draw could run.
+
+**Results**
+- Automated (local test DB): 140/140 tests; typecheck clean.
+- Participant browser flows on the live site, 119 checks: 3 devices (desktop 1366 px, Android 360 px, iPhone 390 px with a Safari user agent in Chrome), all 3 age groups, Slow 3G (home 28 s), reduced motion, offline during submit then retry, double click, refresh before submit, +880 duplicate. 116 passed; 2 failures were the script checking the hero on /support (no hero there). The third is a real difference, below.
+- Database + panel functions against production: 36 checks. All passed after the fixes below: storage, duplicates, optional flags, no extra rows from retry/double click, FIXED bKash spins, encrypted contacts, reason-code-only validation events, closure (submit and spin refused, data kept), reveal rules, live draw blocked (no winner count), test draw (3 distinct, no duplicate/under-18, BDT 100), 4 consent types, M3 on production, 4 research/aggregate exports without names/phones, M2 removal, audits without values, retention dry run deletes nothing.
+- Security, 31 checks: anon REST denied on 12 tables (401), RLS on every table, no anon/authenticated grants, researcher pages redirect to login, export APIs 401/403 without login, no server secrets or service-role tokens in 20 client scripts. **Failed:** Supabase sign-up is still enabled (`disable_signup=false`). Owner task in the dashboard; a bare sign-up gets no app access.
+- Local e2e (dev server, synthetic DB) incl. every researcher panel page: 70/70. Rate-limit message ("Too many submissions") shown, nothing saved; expired visit resumes and saves.
+
+**Bugs found and fixed (shipped)**
+- `c196e15`: the decline purge timed out on production (Prisma's 5 s transaction default; one upsert per counter over a distant DB). Fixed with one statement for all counters and a 30 s timeout. The failed attempt rolled back; nothing was lost.
+- The event totals are now sorted by type. The QA comparison saw a different key order (SUBMISSION_REJECTED existed only in the purged visit); the values were equal.
+
+**Findings, not changed**
+- Under-18 confirmation differs from an adult's in one way: the optional favourite-game poll is not shown to under-18 entrants (by design, to collect nothing extra from minors). The "Age group: Below 18" row shows what they entered. Owner decision pending.
+- Tracking events are fire-and-forget: events in flight when the network drops are lost (the offline visit lost 2 validation events and 2 attempts). Counts are slight lower bounds under bad networks.
+- Under-18 entries can have consents recorded in the panel. This is by design: the decline-purge path uses it. Contact reveal stays blocked.
+- Contact decryption (reveal, operational-followup and reward-administration exports) uses the Vercel key and must be checked in the live panel.
+- Security headers: HSTS set; X-Frame-Options, CSP, X-Content-Type-Options and Referrer-Policy are not set (informational).
+- Not testable here: a real iPhone Safari, a paused Supabase project.
+
+QA data (session `0c6a469d`, 9 entries, the test draw, consents, a support-page visit) stays until the owner approves the final cleanup (F14).

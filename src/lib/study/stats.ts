@@ -65,7 +65,8 @@ export async function sessionFunnel(sessionId: string) {
     // Browsers among the visit rows still stored; deleted visits aren't counted here.
     estimatedBrowsers: browsers,
     stages,
-    eventTotals: Object.fromEntries(totals),
+    // Sorted by type, so the order never depends on which rows are still stored.
+    eventTotals: Object.fromEntries([...totals].sort(([x], [y]) => x.localeCompare(y))),
   };
 }
 
