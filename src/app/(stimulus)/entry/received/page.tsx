@@ -49,8 +49,11 @@ export default async function SubmissionReceivedPage({ searchParams }: PageProps
 
   await recordStudyEvent(prisma, submission.visit, { type: "CONFIRMATION_VIEWED", submissionId: submission.id }).catch(() => {});
   const reward = parseRewardConfig(submission.config.rewardConfig);
-  // Optional poll; not asked of under-18 entrants or after research data was removed.
-  const showPoll = submission.ageGroup !== "BELOW_18" && !submission.researchDataPurgedAt;
+  // Optional poll, shown to every entrant so the confirmation looks the same for
+  // all age groups (owner + supervisor decision, 2026-12-18). Under-18 answers
+  // never reach a research export (individual rows exclude under-18). Not
+  // asked after research data was removed.
+  const showPoll = !submission.researchDataPurgedAt;
   const pollChoices = showPoll ? await favoriteGameChoices() : [];
   const details: [string, string][] = [
     ["Phone", maskPhone(submission.contact?.phoneTail)],

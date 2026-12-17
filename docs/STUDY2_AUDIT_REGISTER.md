@@ -838,3 +838,5 @@ Owner asked for a full test of every type and age group. Production TEST session
 - Not testable here: a real iPhone Safari, a paused Supabase project.
 
 QA data (session `0c6a469d`, 9 entries, the test draw, consents, a support-page visit) stays until the owner approves the final cleanup (F14).
+
+**Decision (2026-12-18), owner:** under-18 entrants also see the optional favourite-game poll, so their confirmation looks the same as an adult's. Their answers stay out of every research export (individual rows exclude under-18). The retention run clears poll answers with the optional fields.
