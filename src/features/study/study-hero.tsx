@@ -28,9 +28,9 @@ export function StudyHero({
 }) {
   return (
     <section className="relative overflow-hidden">
-      <div className="mx-auto grid w-full max-w-6xl gap-10 px-4 py-16 sm:px-6 md:grid-cols-2 md:items-center md:py-24">
-        <div>
-          <h1 className="font-display text-5xl leading-[1.05] font-bold sm:text-6xl">
+      <div className="mx-auto grid w-full max-w-6xl grid-cols-1 gap-10 px-4 py-16 sm:px-6 md:grid-cols-2 md:items-center md:py-24">
+        <div className="min-w-0">
+          <h1 className="font-display text-4xl leading-[1.05] font-bold break-words min-[380px]:text-5xl sm:text-6xl">
             <RichHeadline text={headline} />
           </h1>
           <p className="mt-5 max-w-md text-base text-muted-foreground">{subtext}</p>
@@ -55,8 +55,10 @@ export function StudyHero({
             <p className="mt-6 max-w-md rounded-lg border border-border bg-card/60 p-3 text-xs text-muted-foreground">{notice.text}</p>
           )}
 
-          <p className="mt-4 text-xs text-muted-foreground">
-            🔒 No password needed &nbsp; 📱 Mobile friendly &nbsp; 👥 Viewers study
+          <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+            <span>🔒 No password needed</span>
+            <span>📱 Mobile friendly</span>
+            <span>👥 Viewers study</span>
           </p>
         </div>
 

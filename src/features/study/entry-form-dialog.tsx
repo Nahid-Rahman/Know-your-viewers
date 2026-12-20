@@ -109,7 +109,7 @@ export function EntryFormDialog({
           <DialogTitle className="font-display text-xl font-bold">Enter the prize draw</DialogTitle>
           {result && (
             <div className="mt-2 rounded-2xl border border-accent-green/50 bg-accent-green/10 px-4 py-3 text-center shadow-[0_0_32px_-12px_var(--green)]">
-              <p className="text-[10px] font-black tracking-[0.3em] text-accent-green uppercase">🎉 Your wheel result</p>
+              <p className="text-xs font-black tracking-[0.3em] text-accent-green uppercase">🎉 Your wheel result</p>
               <p className="mt-1 font-display text-2xl font-black text-accent-green">{result.label}</p>
             </div>
           )}
@@ -160,7 +160,7 @@ export function EntryFormDialog({
           </div>
 
           <fieldset aria-describedby="entry-age-error">
-            <legend className="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+            <legend className="mb-1.5 block text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
               Age group (required)
             </legend>
             <div className="grid grid-cols-3 gap-2">
@@ -217,7 +217,7 @@ export function EntryFormDialog({
                 {errors.ign && <p className="mt-1 text-xs text-destructive" role="alert">{errors.ign.message}</p>}
               </div>
               <fieldset>
-                <legend className="mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase">
+                <legend className="mb-1.5 block text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">
                   Social contact (optional)
                 </legend>
                 {/* Proposed study stimulus (untrue; the draw is uniform, lib/study/draw.ts),

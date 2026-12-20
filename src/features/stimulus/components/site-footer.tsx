@@ -31,7 +31,7 @@ export async function SiteFooter() {
 
         <p className="text-xs text-muted-foreground">{copyrightText}</p>
       </div>
-      <p className="border-t border-border/60 px-4 py-4 text-center text-[11px] text-muted-foreground">
+      <p className="border-t border-border/60 px-4 py-4 text-center text-xs text-muted-foreground">
         {disclaimerText}
       </p>
     </footer>

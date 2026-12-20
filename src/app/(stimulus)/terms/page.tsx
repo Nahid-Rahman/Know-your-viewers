@@ -90,7 +90,7 @@ export default async function TermsPage() {
             <p className="mb-2 text-xs font-semibold text-muted-foreground">WE WILL NEVER COLLECT:</p>
             <div className="grid grid-cols-2 gap-2">
               {terms.neverCollect.map((item) => (
-                <div key={item} className="flex items-center gap-1.5 rounded-lg border border-destructive/25 bg-destructive/10 px-2.5 py-2 text-[11px] font-medium text-destructive">
+                <div key={item} className="flex items-center gap-1.5 rounded-lg border border-destructive/25 bg-destructive/10 px-2.5 py-2 text-xs font-medium text-destructive">
                   <span aria-hidden>&#8856;</span>
                   {item}
                 </div>

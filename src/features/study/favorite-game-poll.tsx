@@ -37,7 +37,7 @@ export function FavoriteGamePoll({
 
   return (
     <div className="mt-4 rounded-xl border border-border p-4">
-      <p className="text-[11px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">Quick poll · optional</p>
+      <p className="text-xs font-semibold tracking-[0.1em] text-muted-foreground uppercase">Quick poll · optional</p>
       {answer ? (
         <p className="mt-2 flex items-center gap-2 text-sm">
           <CheckCircle2 className="size-4 shrink-0 text-accent-green" aria-hidden />

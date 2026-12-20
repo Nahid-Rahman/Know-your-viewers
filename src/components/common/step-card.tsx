@@ -34,7 +34,7 @@ export function StepCard({
       <div className={cn("mb-4 inline-flex size-10 items-center justify-center rounded-lg border", accentClass)}>
         {icon}
       </div>
-      <p className={cn("mb-1 font-display text-[11px] font-semibold tracking-[0.14em] uppercase", accentClass.split(" ")[0])}>
+      <p className={cn("mb-1 font-display text-xs font-semibold tracking-[0.14em] uppercase", accentClass.split(" ")[0])}>
         Step {String(step).padStart(2, "0")}
       </p>
       <h3 className="mb-1.5 text-base font-bold">{title}</h3>

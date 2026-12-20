@@ -167,7 +167,7 @@ export function SupportForm() {
               <div key={f.key}>
                 <LightFieldLabel htmlFor={id} className="flex items-center justify-between gap-2">
                   <span className="truncate">{f.label}</span>
-                  <span className="shrink-0 text-[10px] tracking-normal text-accent-green normal-case">✓ On file</span>
+                  <span className="shrink-0 text-xs tracking-normal text-accent-green normal-case">✓ On file</span>
                 </LightFieldLabel>
                 <LightInput
                   id={id}

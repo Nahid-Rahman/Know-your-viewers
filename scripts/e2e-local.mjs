@@ -74,7 +74,7 @@ async function participantFlow(viewport, label, phone, opts = {}) {
   // Invalid optional formats are blocked (then cleared — optional means optional).
   await page.type("#entry-name", "Synthetic Tester");
   await page.type("#entry-phone", phone);
-  await page.click('input[value="AGE_18_30"]');
+  await page.click(`input[value="${opts.age ?? "AGE_18_30"}"]`);
   await page.type("#entry-email", "not-an-email");
   await page.type("#entry-discord", "a");
   await submit();
@@ -148,6 +148,12 @@ const code3 = await participantFlow(DESKTOP, "desktop-all-optional", `01733${tai
   discord: "fox_22",
   facebook: "Fox Twenty",
 });
+// Every age group through the full flow (same confirmation page for all).
+const codeU18 = await participantFlow(DESKTOP, "age-below-18", `01744${tail}`, { age: "BELOW_18" });
+const code31 = await participantFlow(MOBILE, "age-31-plus", `01755${tail}`, { age: "AGE_31_PLUS" });
+const ages = await db.query(`SELECT "responseCode" c, "ageGroup"::text a FROM submissions WHERE "responseCode" = ANY($1)`, [[codeU18, code31]]);
+const ageMap = Object.fromEntries(ages.rows.map((r) => [r.c, r.a]));
+check("age groups stored as chosen (below 18 / 31+)", ageMap[codeU18] === "BELOW_18" && ageMap[code31] === "AGE_31_PLUS", JSON.stringify(ageMap));
 const opt = await db.query(
   `SELECT "responseCode", "emailProvided" e, "ignProvided" i, "discordProvided" d, "facebookProvided" f FROM submissions WHERE "responseCode" = ANY($1)`,
   [[code1, code2, code3]],

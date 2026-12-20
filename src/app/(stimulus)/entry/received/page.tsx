@@ -94,7 +94,7 @@ export default async function SubmissionReceivedPage({ searchParams }: PageProps
         />
 
         <div className="mt-4 rounded-xl border border-border">
-          <p className="border-b border-border px-4 py-3 text-[11px] font-semibold tracking-[0.1em] text-muted-foreground uppercase">
+          <p className="border-b border-border px-4 py-3 text-xs font-semibold tracking-[0.1em] text-muted-foreground uppercase">
             What we received
           </p>
           <dl className="divide-y divide-border">

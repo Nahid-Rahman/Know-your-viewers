@@ -17,7 +17,7 @@ export function CodeBlock({
 }) {
   return (
     <div className={cn("rounded-xl border border-border bg-secondary/40 p-4", className)}>
-      <p className="text-[11px] font-semibold tracking-[0.14em] text-muted-foreground uppercase">
+      <p className="text-xs font-semibold tracking-[0.14em] text-muted-foreground uppercase">
         {label}
       </p>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-3">

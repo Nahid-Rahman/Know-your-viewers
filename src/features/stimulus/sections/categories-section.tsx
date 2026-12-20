@@ -24,7 +24,7 @@ function CategoryCoverArt({ icon, image, title }: { icon: string; image: string;
         src={image}
         alt={title}
         fill
-        sizes="(min-width: 1024px) 33vw, (min-width: 640px) 50vw, 100vw"
+        sizes="(min-width: 1024px) 400px, (min-width: 640px) 50vw, 288px"
         className="object-cover"
       />
       <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
@@ -202,7 +202,7 @@ export function CategoriesSection({ gameCategories }: { gameCategories: GameCate
             >
               <div className="relative">
                 <CategoryCoverArt icon={cat.icon} image={cat.image} title={cat.title} />
-                <span className="absolute top-2 left-2 rounded-full bg-black/40 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white uppercase backdrop-blur-sm">
+                <span className="absolute top-2 left-2 rounded-full bg-black/40 px-2 py-0.5 text-xs font-bold tracking-wide text-white uppercase backdrop-blur-sm">
                   {cat.tag}
                 </span>
               </div>
@@ -224,7 +224,7 @@ export function CategoriesSection({ gameCategories }: { gameCategories: GameCate
               restartTimer();
               go(-1);
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground"
           >
             <ChevronLeft className="size-4" />
           </button>
@@ -238,11 +238,15 @@ export function CategoriesSection({ gameCategories }: { gameCategories: GameCate
                   restartTimer();
                   goToCategory(i);
                 }}
-                className={cn(
-                  "h-1.5 rounded-full transition-all",
-                  i === active ? "w-6 bg-primary" : "w-1.5 bg-border-strong",
-                )}
-              />
+                className="flex h-8 items-center justify-center px-1"
+              >
+                <span
+                  className={cn(
+                    "block h-1.5 rounded-full transition-all",
+                    i === active ? "w-6 bg-primary" : "w-1.5 bg-border-strong",
+                  )}
+                />
+              </button>
             ))}
           </div>
           <button
@@ -252,7 +256,7 @@ export function CategoriesSection({ gameCategories }: { gameCategories: GameCate
               restartTimer();
               go(1);
             }}
-            className="flex h-8 w-8 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground"
+            className="flex h-10 w-10 items-center justify-center rounded-full border border-border text-muted-foreground hover:text-foreground"
           >
             <ChevronRight className="size-4" />
           </button>

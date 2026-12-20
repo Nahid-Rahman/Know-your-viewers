@@ -35,7 +35,7 @@ export function RarityBadge({
   }
 
   return (
-    <span className={cn("font-display text-[10px] font-bold uppercase", RARITY_TEXT[rarity], className)}>
+    <span className={cn("font-display text-xs font-bold uppercase", RARITY_TEXT[rarity], className)}>
       {rarity}
     </span>
   );

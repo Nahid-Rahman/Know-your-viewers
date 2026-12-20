@@ -26,7 +26,7 @@ export function StatTile({
       )}
     >
       <span className={cn("font-display text-3xl font-bold", toneClass)}>{value}</span>
-      <span className="mt-1 text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+      <span className="mt-1 text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
         {label}
       </span>
     </div>

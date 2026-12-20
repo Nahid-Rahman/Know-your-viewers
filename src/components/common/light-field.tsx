@@ -32,7 +32,7 @@ export function LightSelect({
 export function LightFieldLabel({ className, ...props }: React.ComponentProps<"label">) {
   return (
     <label
-      className={cn("mb-1.5 block text-[11px] font-semibold tracking-[0.08em] text-muted-foreground uppercase", className)}
+      className={cn("mb-1.5 block text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase", className)}
       {...props}
     />
   );

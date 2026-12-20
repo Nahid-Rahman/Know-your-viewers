@@ -64,7 +64,7 @@ export function StreamerSpotlight({ branding, className }: { branding: StudyBran
           </span>
         ))}
       </div>
-      <p className="mt-4 text-[11px] font-semibold tracking-[0.12em] text-muted-foreground uppercase">
+      <p className="mt-4 text-xs font-semibold tracking-[0.12em] text-muted-foreground uppercase">
         {branding.platform ? `${branding.platform} stream` : "Live stream"}
       </p>
       <p className="font-display text-3xl font-bold break-words text-center lg:text-4xl">{branding.streamerDisplayName}</p>
