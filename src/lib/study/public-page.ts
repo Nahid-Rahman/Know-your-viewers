@@ -52,11 +52,11 @@ export async function loadPublicPage(now = new Date()): Promise<PublicPageState>
         homepage: withOptionalInfoFaq({
           ...DEFAULT_HOMEPAGE_CONTENT,
           heroSubtext:
-            "During a collaborating streamer's session you can spin the wheel and leave your phone number for a chance to win a prize from the prize pool. Winners will be selected through a random draw after the campaign's entry collection has closed.",
+            "Spin the wheel and leave your phone number for a chance to win a prize from the prize pool. Winners will be selected through a random draw after the campaign's entry collection has closed.",
         }, false),
         reelItems: toReelItems(DEFAULT_REWARD_CONFIG.displayItems),
-        statusTitle: "Entries open during the next collaborating stream",
-        statusText: "Watch for the link in a collaborating streamer's stream description. The wheel and entry form open while the stream is live and for two hours after it ends.",
+        statusTitle: "Entries are not open right now",
+        statusText: "The wheel and entry form open when a collaborating streamer's session starts. Look for the link in the streamer's stream description.",
         sections,
       },
     };

@@ -75,7 +75,7 @@ export default async function SessionDetailPage({ params, searchParams }: PagePr
   const markers = [
     ...(session.actualStartAt ? [{ at: session.actualStartAt.toISOString(), label: "Stream start" }] : []),
     ...(session.actualEndAt ? [{ at: session.actualEndAt.toISOString(), label: "Stream end" }] : []),
-    ...(session.entryDeadlineAt ? [{ at: session.entryDeadlineAt.toISOString(), label: "Entry deadline" }] : []),
+    ...(session.entryDeadlineAt ? [{ at: session.entryDeadlineAt.toISOString(), label: "Entry window end" }] : []),
     ...session.annotations.map((a) => ({ at: a.occurredAt.toISOString(), label: a.type.replace(/_/g, " ").toLowerCase() })),
   ];
 
@@ -98,8 +98,8 @@ export default async function SessionDetailPage({ params, searchParams }: PagePr
           {isStudy && session.status === "ACTIVE" && (
             <p className="mt-1 text-xs text-muted-foreground">
               {entry.accepting
-                ? `Accepting entries${entry.deadline ? ` until ${formatStudyTime(entry.deadline)}` : " — no deadline until the actual end is recorded"}.`
-                : "Entries are closed (deadline passed or closed manually)."}{" "}
+                ? `Accepting entries until this session is closed or the next session is activated${entry.deadline ? ` (analysis window ends ${formatStudyTime(entry.deadline)})` : ""}.`
+                : "Entries are closed (closed manually)."}{" "}
               <Link href="/" target="_blank" className="underline">Open public page</Link>
             </p>
           )}
@@ -162,7 +162,7 @@ export default async function SessionDetailPage({ params, searchParams }: PagePr
             field="actualEndAt"
             label="Actual end"
             currentLocal={toStudyLocalInput(session.actualEndAt)}
-            help={isStudy ? "Entry deadline = actual end + 2 hours, enforced on the server." : undefined}
+            help={isStudy ? "Entry window = actual start to actual end + 2 hours. Used to separate responses in analysis; entries are not blocked after it." : undefined}
           />
         </div>
         <dl className="mt-3 grid gap-x-6 gap-y-1 text-sm sm:grid-cols-2">
@@ -170,7 +170,7 @@ export default async function SessionDetailPage({ params, searchParams }: PagePr
           <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Planned end</dt><dd>{formatStudyTime(session.streamEndTime)}</dd></div>
           {isStudy && (
             <>
-              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Entry deadline</dt><dd>{session.entryDeadlineAt ? formatStudyTime(session.entryDeadlineAt) : "Not finalized — record the actual end"}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Entry window end (analysis)</dt><dd>{session.entryDeadlineAt ? formatStudyTime(session.entryDeadlineAt) : "Not finalized — record the actual end"}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-muted-foreground">Entries closed manually</dt><dd>{formatStudyTime(session.entriesClosedAt)}</dd></div>
             </>
           )}

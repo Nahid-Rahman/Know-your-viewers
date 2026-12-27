@@ -123,10 +123,11 @@ export async function defaultConfigInputFor(sessionId: string): Promise<SessionC
 }
 
 /**
- * Makes a study session the public one. Refuses while another study session
- * is active (sessions run sequentially), and refuses LIVE collection while
- * any required policy decision is still pending or the experiment has no
- * ethics approval reference. Serialized with an advisory lock so two
+ * Makes a study session the public one. Sessions run sequentially: an active
+ * session of the same campaign is closed here (so the site never goes idle
+ * between sessions); one from another campaign must be closed first. Refuses
+ * LIVE collection while any required policy decision is still pending or the
+ * experiment has no ethics approval reference. Serialized with an advisory lock so two
  * activations can't race into overlapping windows.
  */
 export async function activateSession(actor: Actor, sessionId: string, now = new Date()) {
@@ -153,10 +154,29 @@ export async function activateSession(actor: Actor, sessionId: string, now = new
       where: { status: "ACTIVE", sessionType: "STUDY", id: { not: sessionId } },
       include: { streamer: { select: { displayName: true } } },
     });
-    if (other) {
+    if (other && other.experimentId !== session.experimentId) {
       throw new StudyRuleError(
         `Another study session is active (${other.streamer.displayName}${other.streamTitle ? ` — ${other.streamTitle}` : ""}). Close it before activating this one.`,
       );
+    }
+    if (other) {
+      // The site stays live between sessions: the previous session of this
+      // campaign keeps taking entries until the next one replaces it here.
+      await tx.streamSession.update({
+        where: { id: other.id },
+        data: { status: "CLOSED", entriesClosedAt: other.entriesClosedAt ?? now },
+      });
+      await tx.sessionTimingChange.create({
+        data: { streamSessionId: other.id, field: "entriesClosedAt", previousValue: other.entriesClosedAt, newValue: other.entriesClosedAt ?? now, reason: "Replaced by the next session's activation", changedById: actor.id },
+      });
+      await audit(tx, {
+        actorId: actor.id,
+        action: "SESSION_CLOSED",
+        entityType: "StreamSession",
+        entityId: other.id,
+        experimentId: other.experimentId,
+        detail: { reason: "REPLACED_BY_ACTIVATION", replacedBy: sessionId },
+      });
     }
     const updated = await tx.streamSession.update({ where: { id: sessionId }, data: { status: "ACTIVE", activatedAt: now } });
     await audit(tx, {

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { normalizePhone } from "@/lib/study/phone";
 import { parseStudyLocal, toStudyLocalInput } from "@/lib/study/time";
 import { estimateActiveMs } from "@/lib/study/activity";
-import { entryState, entryDeadlineFor } from "@/lib/study/session-state";
+import { entryState, entryDeadlineFor, withinEntryWindow } from "@/lib/study/session-state";
 import { escapeCsvValue } from "@/lib/csv";
 import { selectSpinResult, DEFAULT_REWARD_CONFIG, rewardConfigSchema, parseRewardConfig } from "@/lib/study/reward";
 import { selectWithoutReplacement } from "@/lib/study/draw";
@@ -57,11 +57,16 @@ describe("entry window", () => {
     expect(s.accepting).toBe(true);
     expect(s.deadline).toBeNull();
   });
-  it("closes exactly two hours after the actual end", () => {
+  it("keeps accepting after the deadline; the window is for analysis only", () => {
     const end = new Date("2026-11-02T16:00:00Z");
     const s = { ...base, actualEndAt: end, entryDeadlineAt: entryDeadlineFor(end) };
-    expect(entryState(s, new Date("2026-11-02T17:59:59Z")).accepting).toBe(true);
-    expect(entryState(s, new Date("2026-11-02T18:00:00Z"))).toMatchObject({ accepting: false, reason: "DEADLINE_PASSED" });
+    expect(entryState(s, new Date("2026-11-02T18:00:00Z")).accepting).toBe(true);
+    expect(entryState(s, new Date("2026-11-09T00:00:00Z")).accepting).toBe(true);
+    expect(withinEntryWindow(s, new Date("2026-11-02T13:59:59Z"))).toBe(false);
+    expect(withinEntryWindow(s, new Date("2026-11-02T14:00:00Z"))).toBe(true);
+    expect(withinEntryWindow(s, new Date("2026-11-02T17:59:59Z"))).toBe(true);
+    expect(withinEntryWindow(s, new Date("2026-11-02T18:00:00Z"))).toBe(false);
+    expect(withinEntryWindow({ ...base, actualStartAt: null }, new Date("2026-11-02T15:00:00Z"))).toBe(false);
   });
   it("manual close and non-active status stop entries", () => {
     expect(entryState({ ...base, entriesClosedAt: new Date("2026-11-02T15:00:00Z") }, new Date("2026-11-02T15:01:00Z")).accepting).toBe(false);

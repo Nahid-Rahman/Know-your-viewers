@@ -82,7 +82,7 @@ export default async function StreamsPage({ params, searchParams }: PageProps<"/
                 <TableHead>Mode</TableHead>
                 <TableHead>Actual start</TableHead>
                 <TableHead>Actual end</TableHead>
-                <TableHead>Entry deadline</TableHead>
+                <TableHead>Entry window end</TableHead>
                 <TableHead className="text-right">Visits</TableHead>
                 <TableHead className="text-right">Submissions</TableHead>
                 <TableHead className="text-right">Metrics</TableHead>

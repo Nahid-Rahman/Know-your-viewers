@@ -336,15 +336,18 @@ await db.query(`UPDATE stream_sessions SET "actualEndAt" = (now() AT TIME ZONE '
 const pub = await browser.newPage();
 await pub.setViewport(MOBILE);
 await pub.goto(`${BASE}/`, { waitUntil: "networkidle0" });
-check("public: closed state after deadline", (await pub.content()).includes("are closed"));
+check("public: still live after the entry window (window is analysis only)", !(await pub.content()).includes("are closed") && (await pub.content()).includes("Spin the wheel"));
+await db.query(`UPDATE stream_sessions SET "entriesClosedAt" = (now() AT TIME ZONE 'UTC') - interval '1 minute' WHERE id = $1`, [sess.id]);
+await pub.goto(`${BASE}/`, { waitUntil: "networkidle0" });
+check("public: closed state after a manual close", (await pub.content()).includes("are closed"));
 await shot(pub, "mobile-05-closed");
 await db.query(`UPDATE stream_sessions SET status = 'CLOSED' WHERE id = $1`, [sess.id]);
 const resp = await pub.goto(`${BASE}/`, { waitUntil: "networkidle0" });
-check("public: full idle page without form when no session (no redirect loop)", resp?.status() === 200 && (await pub.content()).includes("Entries open during the next collaborating stream") && !(await pub.content()).includes("entry-phone"));
+check("public: full idle page without form when no session (no redirect loop)", resp?.status() === 200 && (await pub.content()).includes("Entries are not open right now") && !(await pub.content()).includes("entry-phone"));
 check("public: idle page shows the last streamer", (await pub.content()).includes("/api/media/"));
 await shot(pub, "mobile-06-no-session");
 // restore for further manual testing
-await db.query(`UPDATE stream_sessions SET status = 'ACTIVE', "actualEndAt" = NULL, "entryDeadlineAt" = NULL WHERE id = $1`, [sess.id]);
+await db.query(`UPDATE stream_sessions SET status = 'ACTIVE', "actualEndAt" = NULL, "entryDeadlineAt" = NULL, "entriesClosedAt" = NULL WHERE id = $1`, [sess.id]);
 
 await browser.close();
 await db.end();

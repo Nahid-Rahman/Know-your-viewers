@@ -5,7 +5,7 @@ import { toCsv } from "@/lib/csv";
 import type { Prisma } from "@/generated/prisma/client";
 import { audit, assertExperimentAccess, type Actor, type AccessLevel } from "./access";
 import { AGE_GROUP_LABELS } from "./constants";
-import { analyticsPhase } from "./session-state";
+import { analyticsPhase, withinEntryWindow } from "./session-state";
 import { currentPermissions } from "./permissions";
 import { evaluateResearchEligibility, REASON_ORDER } from "./eligibility";
 import { eligibilityStats } from "./research-eligibility";
@@ -121,13 +121,13 @@ export async function buildStudyExport(actor: Actor, type: StudyExportType, expe
   if (type === "research-submissions") {
     const subs = await researchEligibleSubmissions(experimentId);
     headers = [
-      "study_id", "session_id", "streamer", "session_title", "attribution", "phase", "submitted_at", "age_group",
+      "study_id", "session_id", "streamer", "session_title", "attribution", "phase", "within_entry_window", "submitted_at", "age_group",
       "email_provided", "ign_provided", "social_provided", "discord_provided", "facebook_provided", "spin_result", "spin_mechanism",
       "favorite_game", "visit_elapsed_seconds", "visit_active_seconds_estimate", "follow_up_status", "is_test",
     ];
     rows = subs.map((s) => [
       s.id, s.streamSessionId, s.streamSession.streamer.displayName, s.streamSession.streamTitle, s.attributionSource,
-      analyticsPhase(s.streamSession, s.submittedAt), s.submittedAt, AGE_GROUP_LABELS[s.ageGroup], s.emailProvided,
+      analyticsPhase(s.streamSession, s.submittedAt), withinEntryWindow(s.streamSession, s.submittedAt), s.submittedAt, AGE_GROUP_LABELS[s.ageGroup], s.emailProvided,
       s.ignProvided, s.socialProvided, s.discordProvided, s.facebookProvided, s.spinOutcome?.resultKey ?? "", s.spinOutcome?.mechanism ?? "",
       s.favoriteGame ?? "", Math.round((s.visit.lastSeenAt.getTime() - s.visit.startedAt.getTime()) / 1000), Math.round(s.visit.activeMs / 1000),
       s.followUp?.status ?? "NOT_CONTACTED", s.isTest,

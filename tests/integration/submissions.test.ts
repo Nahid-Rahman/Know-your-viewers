@@ -169,17 +169,15 @@ describe("submission and duplicates", () => {
   });
 });
 
-describe("entry deadline (server-enforced)", () => {
-  it("a form opened before the deadline cannot be submitted after it", async () => {
+describe("entry window (analysis only)", () => {
+  it("a session stays open after actual end + 2 h until it is closed", async () => {
     const { owner, session } = await makeActiveStudy();
     const v = await newVisit();
-    const end = new Date(Date.now() - 2 * 60 * 60 * 1000 - 1000); // deadline passed 1 s ago
+    const end = new Date(Date.now() - 2 * 60 * 60 * 1000 - 1000); // window ended 1 s ago
     await recordActualTime(owner, session.id, "actualStartAt", new Date(end.getTime() - 3600_000), null);
     await recordActualTime(owner, session.id, "actualEndAt", end, null);
     const r = await submitEntryForVisit({ visitorId: v.visitorId, visitId: v.visit.id, idempotencyKey: key(), values: validEntry() });
-    expect(r).toMatchObject({ ok: false, code: "ENTRY_CLOSED" });
-    const rejected = await prisma.studyEvent.findFirst({ where: { type: "SUBMISSION_REJECTED" } });
-    expect(rejected?.detail).toMatchObject({ reason: "DEADLINE_PASSED" });
+    expect(r.ok).toBe(true);
   });
 
   it("is open until actual end + 2 h and the deadline is derived, not invented", async () => {
@@ -214,10 +212,24 @@ describe("entry deadline (server-enforced)", () => {
 });
 
 describe("sequential sessions and attribution", () => {
-  it("refuses overlapping active study sessions", async () => {
+  it("refuses to activate over another campaign's active session", async () => {
     const a = await makeActiveStudy();
     const b = await makeStudy({ owner: a.owner });
     await expect(activateSession(a.owner, b.session.id)).rejects.toThrow(/Another study session is active/);
+  });
+
+  it("activating the next session of the same campaign closes the previous one", async () => {
+    const a = await makeActiveStudy();
+    const next = await prisma.streamSession.create({
+      data: { experimentId: a.experiment.id, streamerId: a.streamer.id, collectionMode: "TEST", streamTitle: "S2" },
+    });
+    await saveSessionConfig(a.owner, next.id, await defaultConfigInputFor(next.id));
+    await activateSession(a.owner, next.id);
+    const prev = await prisma.streamSession.findUniqueOrThrow({ where: { id: a.session.id } });
+    expect(prev.status).toBe("CLOSED");
+    expect(prev.entriesClosedAt).not.toBeNull();
+    expect((await getActiveStudySession())?.id).toBe(next.id);
+    expect(await prisma.auditLog.count({ where: { action: "SESSION_CLOSED", entityId: a.session.id } })).toBe(1);
   });
 
   it("a returning browser is attributed to the current session, not its old one", async () => {
