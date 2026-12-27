@@ -17,14 +17,12 @@ export function StudyHero({
   branding,
   deadlineIso,
   ctaLabel,
-  notice,
 }: {
   headline: string;
   subtext: string;
   branding: StudyBranding | null;
   deadlineIso: string | null;
   ctaLabel: string;
-  notice?: { text: string } | null;
 }) {
   return (
     <section className="relative overflow-hidden">
@@ -50,10 +48,6 @@ export function StudyHero({
               How it works &rarr;
             </a>
           </div>
-
-          {notice && (
-            <p className="mt-6 max-w-md rounded-lg border border-border bg-card/60 p-3 text-xs text-muted-foreground">{notice.text}</p>
-          )}
 
           <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
             <span>🔒 No password needed</span>

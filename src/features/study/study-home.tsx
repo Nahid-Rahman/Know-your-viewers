@@ -105,7 +105,6 @@ export function StudyHome(props: StudyHomeProps) {
         branding={props.branding}
         deadlineIso={props.deadlineIso}
         ctaLabel="Try your luck"
-        notice={props.notice}
       />
       <TrustBadgesSection badges={props.sections.trustBadges} />
       <CategoriesSection gameCategories={props.sections.gameCategories} />
@@ -157,6 +156,15 @@ export function StudyHome(props: StudyHomeProps) {
 
       <HowItWorks steps={props.homepage.howItWorks} />
       <Faq items={props.homepage.faqItems} />
+
+      {props.notice && (
+        <section id="data-notice" aria-label="How we use your data" className="mx-auto w-full max-w-3xl px-4 pt-12 sm:px-6">
+          <p className="text-xs leading-relaxed text-muted-foreground/80">
+            <span className="font-semibold text-muted-foreground">How we use your data: </span>
+            {props.notice.text}
+          </p>
+        </section>
+      )}
 
       <EntryFormDialog
         open={formOpen}
