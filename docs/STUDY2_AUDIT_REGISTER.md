@@ -840,3 +840,11 @@ Owner asked for a full test of every type and age group. Production TEST session
 QA data (session `0c6a469d`, 9 entries, the test draw, consents, a support-page visit) stays until the owner approves the final cleanup (F14).
 
 **Decision (2026-12-18), owner:** under-18 entrants also see the optional favourite-game poll, so their confirmation looks the same as an adult's. Their answers stay out of every research export (individual rows exclude under-18). The retention run clears poll answers with the optional fields.
+
+## Always-live site and notice v2 (2026-12-27)
+
+**Decision (2026-12-27), owner, with the supervisor's agreement:** a collaborating streamer wants to see the full live page before agreeing, so the site stays live for the whole session. The actual end + 2 h deadline no longer closes entries. It is recorded for analysis only: the research export has a `within_entry_window` column. An active session takes entries until it is closed manually or the next session of the same campaign is activated, which closes the previous one (audited).
+
+- LIVE demo session `3f0b7d9f` ("Streamer preview (demo)", Nahid Mercer, the owner's own channel) was activated so streamers can see the live page. It has no actual start recorded. **All of its data must be deleted before the main experiment**, because the draw includes every entry of the campaign's LIVE sessions.
+- The collection notice moved from the homepage hero to small text at the bottom of the homepage.
+- **COLLECTION_NOTICE v2 (owner decision, 2026-12-27):** v1 was shortened. Removed: the hashed-cookie detail, "device fingerprints" and the list of optional fields. v1 was shown from 2026-12-17 to 2026-12-27. The owner will inform the supervisor about v2 and the new position.
